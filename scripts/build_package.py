@@ -157,29 +157,61 @@ def main():
     if leaked or has_env or noexec:
         print("✗ 安全检查未通过"); sys.exit(1)
 
-    # 提交表单/说明里写死的「N 文件 / X MiB」必须与刚打出来的包一致。
+    # 提交表单/说明里写死的「N 文件 / X MiB / B 字节」必须与刚打出来的包一致。
     # 真实翻车：语料重建后重打包，表单仍写「74 文件 / 4.44 MiB」，
     # 评委下载到的包与表单声明当场对不上，而表单抬头还写着「每格都已核对过」。
-    mib = OUT.stat().st_size / 1048576
+    #
+    # 2026-12-06 修三处，此前这道闸门是**空转**的：
+    # ① 正则 (\d+)\s*文件 匹配不了表单实际写法「110 **个**文件」——汉字夹在中间，
+    #    \s* 吃不掉「个」。实测表单命中 0、说明只命中暂存那条并被跳过 → 断言总数 0，
+    #    却照样打印「✓ 可提交」。加 个? 后表单命中 1。
+    # ② 旧跳过条件 `n_doc == len(names) or abs(mib_doc - mib) < 3`：两个数**都**写错时
+    #    （正是注释里 74 文件 / 4.44 MiB 那个原始翻车场景）两个子条件皆假 → 整条被静默跳过。
+    #    改为按**上下文**跳过：只有写明 deploy_staging / 暂存 的行才是部署暂存口径。
+    # ③ 精确字节数从来没被断言过。MiB 只保留两位小数，0.05 MiB ≈ 52KB 的漂移抓不到。
+    #    只认同时含「提交包」与「字节」的行，避免误抓语料字节数（8,567,790 等）。
+    size = OUT.stat().st_size
+    mib = size / 1048576
     stale = []
+    per_file = {}
     for rel in ("提交表单填写稿.md", "提交说明.md"):
         p = ROOT / rel
         if not p.exists():
             continue
-        txt = p.read_text(encoding="utf-8")
-        for m in re.finditer(r"(\d+)\s*文件\s*/\s*([\d.]+)\s*MiB", txt):
-            n_doc, mib_doc = int(m.group(1)), float(m.group(2))
-            # 部署暂存目录的体积口径不同（34 文件），只对提交包口径做断言
-            if n_doc == len(names) or abs(mib_doc - mib) < 3:
+        n_assert = 0
+        for line in p.read_text(encoding="utf-8").splitlines():
+            staging = ("deploy_staging" in line) or ("暂存" in line)
+            for m in re.finditer(r"(\d+)\s*个?\s*文件\s*/\s*([\d.]+)\s*MiB", line):
+                if staging:
+                    continue
+                n_doc, mib_doc = int(m.group(1)), float(m.group(2))
+                n_assert += 1
                 if n_doc != len(names) or abs(mib_doc - mib) > 0.05:
                     stale.append(f"{rel}: 写的是 {n_doc} 文件 / {mib_doc} MiB")
+            if "提交包" in line and "字节" in line:
+                for m in re.finditer(r"([\d,]{4,})\s*字节", line):
+                    b_doc = int(m.group(1).replace(",", ""))
+                    n_assert += 1
+                    if b_doc != size:
+                        stale.append(f"{rel}: 写的是 {b_doc:,} 字节")
+        per_file[rel] = n_assert
     if stale:
-        print(f"✗ 文档里的提交包口径与实际不符（实际 {len(names)} 文件 / {mib:.2f} MiB）：")
+        print(f"✗ 文档里的提交包口径与实际不符（实际 {len(names)} 文件 / {mib:.2f} MiB / {size:,} 字节）：")
         for s in stale:
             print("   -", s)
         print("   处置：更新文档数字后重跑本脚本。")
         sys.exit(1)
-    print("✓ 提交包干净，可提交")
+    # 反空转地板：表单在就必须真断言到，否则这道闸门等于没有。
+    # 表单未随包（untracked），评委解压后不存在，此时不做地板但**如实说明未校验**，
+    # 不能沉默地打一个无条件的 ✓。
+    if (ROOT / "提交表单填写稿.md").exists():
+        if per_file.get("提交表单填写稿.md", 0) < 2:
+            print("✗ 口径闸门空转：提交表单填写稿.md 存在，却没断言到「文件数/MiB」与「字节数」")
+            print(f"   实际断言数 {per_file.get('提交表单填写稿.md', 0)}（应 ≥2）。检查正则是否又与文档写法脱节。")
+            sys.exit(1)
+        print(f"✓ 提交包干净，可提交（口径已断言 {sum(per_file.values())} 处：{per_file}）")
+    else:
+        print(f"✓ 提交包干净，可提交（表单未随包，口径断言 {sum(per_file.values())} 处，未校验表单）")
 
 
 if __name__ == "__main__":
