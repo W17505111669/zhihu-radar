@@ -284,10 +284,14 @@ def test_mobile_link_touch_target_is_tappable():
     Apple HIG 44pt / Material 48dp。桌面 12px 字号不变，只在窄屏放大命中区。
     """
     css = (WEB / "styles.css").read_text(encoding="utf-8")
-    i = css.rindex("@media(max-width:560px)")
-    block = css[i:]
-    assert "a.link{" in block, "窄屏没有给 a.link 补命中区"
-    seg = block[block.index("a.link{"):block.index("}", block.index("a.link{"))]
+    # 扫**全部** 560 断点块：只取 rindex 会在后面新增断点块时找错块（本用例自己踩过）。
+    blocks = [css[m.start():] for m in re.finditer(r"@media\s*\(\s*max-width:\s*560px\s*\)", css)]
+    seg = ""
+    for b in blocks:
+        if "a.link{" in b:
+            seg = b[b.index("a.link{"):b.index("}", b.index("a.link{"))]
+            break
+    assert seg, "窄屏没有给 a.link 补命中区"
     assert "min-height:36px" in seg or "min-height:44px" in seg
     assert "margin:-" in seg, "没有负 margin 抵消撑高，会改变桌面/窄屏行距"
 

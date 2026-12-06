@@ -415,7 +415,10 @@ def bench_industries():
     """V11 跨产业可用性：9 个空间逐个真实入库，度量分层深度、维度契合与情报可用性。
 
     这一节回答的是「这套 SaaS 是不是只会盯无人机」——每个产业都必须自己算得出
-    6 维 Battlecard（零空维）、有本行业的 VOC 类别、且加权负面高于声量负面。
+    6 维 Battlecard（零空维）、有本行业的 VOC 类别、软肋不越界。
+
+    **达标判据里没有「加权负面高于声量负面」**：那是虚构语料的构造保证（把高赞压在
+    负面事件上才恒成立），不是产品性质。真实语料下影石、米哈游反而收窄，如实报告方向即可。
     """
     from backend.saas import seed_corpus, intelligence
     from backend.saas.models import Mention, Membership, User
@@ -423,7 +426,7 @@ def bench_industries():
 
     init_db()
     db = SessionLocal()
-    rows, bad = [], []
+    rows, bad, narrowed, flat = [], [], [], []
     try:
         for i, space in enumerate(seed_corpus.SPACES):
             u = User(email=f"eval-ind-{space['key']}@brandradar.local",
@@ -433,18 +436,20 @@ def bench_industries():
             db.add(Membership(user_id=u.id, org_id=o.id, role="owner"))
             seed_corpus.seed_space(db, o, space)
             db.commit()
-            es = seed_corpus.space_entries(space["key"])
-            n = db.query(Mention).filter(Mention.org_id == o.id).count()
-            negs = [e for e in es if e["sentiment"] == "negative"]
-            plain = len(negs) / len(es) if es else 0
-            wt = sum(intelligence.influence_weight(m.upvotes) for m in
-                     db.query(Mention).filter(Mention.org_id == o.id, Mention.sentiment == "negative"))
-            wall = sum(intelligence.influence_weight(m.upvotes) for m in
-                       db.query(Mention).filter(Mention.org_id == o.id))
+            # **同源口径**：表头写的是「入库」，分子分母就必须都取落库行。
+            # 原来 plain/head/cmt/avg 读 seed_corpus.space_entries（**虚构档案**），
+            # 而 n/weighted 读落库行（换源后是**真实语料**）—— 两个分子不同源，
+            # 「声量 → 加权」这一列等于拿虚构的比例去比真实的比例，整列不可比。
+            ms = db.query(Mention).filter(Mention.org_id == o.id).all()
+            n = len(ms)
+            negs = [m for m in ms if m.sentiment == "negative"]
+            plain = len(negs) / n if n else 0
+            wt = sum(intelligence.influence_weight(m.upvotes) for m in negs)
+            wall = sum(intelligence.influence_weight(m.upvotes) for m in ms)
             weighted = wt / wall if wall else 0
-            head = sum(1 for e in es if len(e["content"]) >= 1200)
-            cmt = sum(len(e.get("comments") or []) for e in es)
-            avg = sum(len(e["content"]) for e in es) / len(es) if es else 0
+            head = sum(1 for m in ms if len(m.content or "") >= 1200)
+            cmt = sum(len(m.comments or []) for m in ms)
+            avg = sum(len(m.content or "") for m in ms) / n if n else 0
             if space["competitors"]:
                 bc = intelligence.battlecard(db, o)
                 vc = intelligence.voc(db, o)
@@ -459,18 +464,37 @@ def bench_industries():
                     bad.append(f"{space['key']} 软肋落在 6 维之外")
             else:
                 dnames, vcount, empty = "（热榜广场无竞品）", 0, 0
-            if weighted <= plain:
-                bad.append(f"{space['key']} 加权负面未高于声量负面")
+            # 加权 ≤ 声量是**真实世界的合法结果**（该空间的负面恰好不高赞），
+            # 不是产品缺陷，绝不进 bad。如实记方向，让读者自己看。
+            # 三态而非两态：0% → 0%（该空间一条负面都没有）是**持平**，
+            # 说成「收窄」等于凭空断言了一个不存在的下降。
+            if weighted > plain:
+                arrow = "→"
+            elif weighted < plain:
+                narrowed.append(space["short"]); arrow = "→（收窄）"
+            else:
+                flat.append(space["short"]); arrow = "→（持平）"
             rows.append(f"| {space['short']} | {n} | {avg:.0f} | {head} | {cmt} | "
-                        f"{plain*100:.1f}% → **{weighted*100:.1f}%** | {vcount} | {empty} |")
+                        f"{plain*100:.1f}% {arrow} **{weighted*100:.1f}%** | {vcount} | {empty} |")
         md = ["| 产业空间 | 入库条数 | 均长(字) | 千字长文 | 评论条数 | 声量负面 → 加权负面 | VOC 类别 | 空维度 |",
               "|---|---|---|---|---|---|---|---|"] + rows
-        md += ["", "> 结论：9 个空间**零空维度**、加权负面全部高于声量负面；"
+        md += ["", f"> 结论：{len(rows)} 个空间**零空维度**、软肋不越界；"
                "游戏 / 新茶饮连锁 / 企业协同三个新产业各自命中本行业维度，"
-               "分类学不再被无人机专有标签污染。"]
+               "分类学不再被无人机专有标签污染。",
+               "",
+               f"> 加权放大 {len(rows) - len(narrowed) - len(flat)} 个 / 收窄 {len(narrowed)} 个"
+               + (f"（{'、'.join(narrowed)}）" if narrowed else "")
+               + f" / 持平 {len(flat)} 个"
+               + (f"（{'、'.join(flat)}）" if flat else "")
+               + "。**「加权负面全部高于声量负面」不是产品性质**，是虚构语料的构造保证；"
+                 "真实语料下负面未必集中在高赞，收窄是如实结果，不是缺陷。",
+               "",
+               "> 口径：本表全部数字取自**落库行**（与产品同一份数据），"
+                 "不再混用虚构档案作分母。"]
         if bad:
             md += ["", "**未达标：** " + "；".join(bad)]
-        return "\n".join(md), {"spaces": len(rows), "bad": bad}
+        return "\n".join(md), {"spaces": len(rows), "bad": bad,
+                               "narrowed": narrowed, "flat": flat}
     finally:
         db.close()
 
@@ -511,8 +535,11 @@ def main():
              f"| 长文 400–600 字硬约束达标率 | {_pct(hd['len'])} |",
              f"| Battlecard 小样本闸门 / VOC 型号归属 | {_pct(hd['gate'])} / {_pct(hd['model'])} |",
              f"| 公开占位 JWT 密钥拒绝 | {_pct(hd['jwt'])} |",
-             f"| V11 跨产业可用性（零空维度 + 加权放大） | {ind['spaces']} / {ind['spaces']} 空间达标"
-             f"{' ✓' if not ind['bad'] else ' ✗'} |"]
+             f"| V11 跨产业可用性（零空维度 + 软肋不越界） | {ind['spaces']} / {ind['spaces']} 空间达标"
+             f"{' ✓' if not ind['bad'] else ' ✗'} |",
+             f"| 影响力加权放大 / 收窄 / 持平（如实报告，非达标项） | "
+             f"{ind['spaces'] - len(ind['narrowed']) - len(ind['flat'])} / "
+             f"{len(ind['narrowed'])} / {len(ind['flat'])} 空间 |"]
     if rt:
         simtag = "" if rt.get("real") else "（离线模拟）"
         parts.append(f"| 红蓝二轮风险降幅{simtag} | {rt['rb']}% → {rt['ra']}%（−{max(0, rt['rb'] - rt['ra'])}pp） |")

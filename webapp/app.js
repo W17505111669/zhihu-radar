@@ -29,6 +29,9 @@ const App = {
 
   // ---- 认证 ----
   renderAuth(tab) {
+    // tab 高亮由渲染函数自己负责：从前只有 boot 的 onclick 管高亮，
+    // logout() 直接调 renderAuth("login") 就会出现「表单是登录、高亮停在注册」。
+    document.querySelectorAll(".atab").forEach(x => x.classList.toggle("active", x.dataset.t === tab));
     const form = document.getElementById("authForm"); form.innerHTML = "";
     const E = this.el;
     // 评委免注册一键入口。**两个入口现在都是真实知乎语料**（每条带真实原帖链接）：
@@ -39,7 +42,12 @@ const App = {
     // 评委很容易顺手点下面那颗。两条 afterAuth 链交错写 token/orgId 会出现
     // 「A 的 Bearer + B 的 X-Org-Id」→ 403 首屏报错，且最终归属由谁后完成决定。
     let entering = false;
-    const gate = (on) => { entering = on; realBtn.disabled = on; demoBtn.disabled = on; };
+    // 闸门必须连 tab 一起锁：只锁两颗评委按钮时，装载途中切 tab 会重建整块表单、
+    // 生成一份新的 entering=false 闭包，旧 in-flight 仍会跑完 afterAuth → 两条链交错写 token/orgId。
+    const gate = (on) => {
+      entering = on; realBtn.disabled = on; demoBtn.disabled = on;
+      document.querySelectorAll(".atab").forEach(x => { x.disabled = on; x.style.pointerEvents = on ? "none" : ""; });
+    };
     // 条数不写死在按钮上：语料重建后会漂，一律用接口返回的 corpus_total 现报。
     const DEMO_LABEL = "⚡ 全功能演示 · 9 大产业空间（真实知乎语料 + 预置告警 / 简报 / 红蓝对抗）";
     const demoBtn = E("button", "btn sec block", DEMO_LABEL);
@@ -104,9 +112,18 @@ const App = {
       const pw = E("input", "inp"); pw.type = "password"; pw.placeholder = "密码";
       const err = E("div", "auth-err");
       const btn = E("button", "btn block", "登录");
-      btn.onclick = async () => { try { const r = await this.post("/auth/login", { email: email.value, password: pw.value }); this.afterAuth(r); } catch (e) { err.textContent = e.message; } };
+      // afterAuth 是 async（内部 await loadMe）。不 await 的话它一旦 reject 就逃出 try/catch，
+      // err 永远空白，用户看到「点了没反应」。busy 锁防连点发多条 login。
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        btn.disabled = true; const t0 = btn.textContent; btn.textContent = "登录中…"; err.textContent = "";
+        try { const r = await this.post("/auth/login", { email: email.value, password: pw.value }); await this.afterAuth(r); }
+        catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = t0; }
+      };
       form.append(E("label", "fl", "邮箱"), email, E("label", "fl", "密码"), pw, btn, err);
-      pw.addEventListener("keydown", e => { if (e.key === "Enter") btn.click(); });
+      // isComposing：中文输入法选词的回车不是提交，否则会打出半截密码就发请求。
+      const enter = e => { if (e.key === "Enter" && !e.isComposing) btn.click(); };
+      pw.addEventListener("keydown", enter); email.addEventListener("keydown", enter);
     } else {
       const name = E("input", "inp"); name.placeholder = "你的名字";
       const org = E("input", "inp"); org.placeholder = "团队/品牌名称";
@@ -114,8 +131,16 @@ const App = {
       const pw = E("input", "inp"); pw.type = "password"; pw.placeholder = "密码（至少6位）";
       const err = E("div", "auth-err");
       const btn = E("button", "btn block", "注册并开始");
-      btn.onclick = async () => { try { const r = await this.post("/auth/register", { email: email.value, password: pw.value, name: name.value, org_name: org.value || "我的团队" }); this.afterAuth({ ...r, orgs: [{ id: r.org_id }] }); } catch (e) { err.textContent = e.message; } };
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        btn.disabled = true; const t0 = btn.textContent; btn.textContent = "注册中…"; err.textContent = "";
+        try { const r = await this.post("/auth/register", { email: email.value, password: pw.value, name: name.value, org_name: org.value || "我的团队" }); await this.afterAuth({ ...r, orgs: [{ id: r.org_id }] }); }
+        catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = t0; }
+      };
       form.append(E("label", "fl", "名字"), name, E("label", "fl", "团队/品牌"), org, E("label", "fl", "邮箱"), email, E("label", "fl", "密码"), pw, btn, err);
+      // 注册表单从前一个 Enter 监听都没有，移动端软键盘「前往」按下去毫无反应。
+      const enter = e => { if (e.key === "Enter" && !e.isComposing) btn.click(); };
+      [name, org, email, pw].forEach(i => i.addEventListener("keydown", enter));
     }
     if (this.state.zhihuOAuth) {
       const div = E("div"); div.style.cssText = "margin-top:16px;text-align:center";
@@ -137,7 +162,7 @@ const App = {
     if (this.state.orgId) localStorage.setItem("radar_org", this.state.orgId);
   },
   setOrg(id) { this.state.orgId = String(id); localStorage.setItem("radar_org", id); this.renderPage(); this.refreshBadges(); if (window.Copilot) window.Copilot.mount(this.ctx()); },
-  logout() { this.state.token = null; this.state.user = null; localStorage.removeItem("radar_token"); if (window.Copilot) window.Copilot.close(); const cr = document.querySelector(".cp-root"); if (cr) cr.style.display = "none"; document.getElementById("appView").classList.add("hidden"); document.getElementById("authView").classList.remove("hidden"); this.renderAuth("login"); },
+  logout() { this.state.token = null; this.state.user = null; this.state.orgId = null; localStorage.removeItem("radar_token"); localStorage.removeItem("radar_org"); if (location.hash) history.replaceState({}, "", location.pathname); if (window.Copilot) window.Copilot.close(); const cr = document.querySelector(".cp-root"); if (cr) cr.style.display = "none"; document.getElementById("appView").classList.add("hidden"); document.getElementById("authView").classList.remove("hidden"); this.renderAuth("login"); },
 
   // ---- 布局 / 路由 ----
   showApp() {
@@ -190,9 +215,16 @@ const App = {
     if (hp.get("zh_token")) { this.state.token = hp.get("zh_token"); localStorage.setItem("radar_token", this.state.token); history.replaceState({}, "", "/"); }
     try { const z = await this.api("/auth/zhihu/enabled"); this.state.zhihuOAuth = z.enabled; } catch {}
     try { const h = await fetch("/api/health").then(r => r.json()); this.state.health = { llm: !!h.llm, zhihu: !!h.zhihu }; } catch {}
-    document.querySelectorAll(".atab").forEach(t => t.onclick = () => { document.querySelectorAll(".atab").forEach(x => x.classList.toggle("active", x === t)); this.renderAuth(t.dataset.t); });
+    document.querySelectorAll(".atab").forEach(t => t.onclick = () => this.renderAuth(t.dataset.t));
     document.getElementById("logoutBtn").onclick = () => this.logout();
     document.getElementById("modal").onclick = (e) => { if (e.target.id === "modal") this.closeModal(); };
+    // 弹窗必须有三条退出路径：✕ / Esc / 点遮罩。从前只有遮罩，且没有任何可见提示，
+    // 异步详情失败停在 spinner 时用户被困住（openQuestion 的 catch 只 toast 不关窗）。
+    const mx = document.getElementById("modalX"); if (mx) mx.onclick = () => this.closeModal();
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      if (!document.getElementById("modal").classList.contains("hidden")) this.closeModal();
+    });
     window.addEventListener("hashchange", () => { if (this.state.token) this.route(); });
     if (this.state.token) {
       try { await this.loadMe(); this.showApp(); return; } catch { this.logout(); }

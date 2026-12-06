@@ -85,11 +85,17 @@
   function showTip(lines, x, y) {
     const t = tipEl(); t.innerHTML = "";
     lines.filter(Boolean).forEach((ln, i) => t.append(E("div", i ? "tip-sub" : "tip-h", ln)));
-    t.style.left = Math.min(x + 14, window.innerWidth - 280) + "px";
-    t.style.top = Math.min(y + 16, window.innerHeight - 110) + "px";
     t.classList.add("on");
+    // 先显示再量真实尺寸：authTip 最多 6 行，按固定 110px 夹取会把它推出屏幕底部。
+    const w = t.offsetWidth || 260, h = t.offsetHeight || 110;
+    t.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - w - 8)) + "px";
+    t.style.top = Math.max(8, Math.min(y + 16, window.innerHeight - h - 8)) + "px";
   }
   function hideTip() { if (_tip) _tip.classList.remove("on"); }
+  // 触屏没有 hover：所有来源声明（模型判定 / 非知乎官方标记 / 缺失不等于 0）
+  // 在手机上从前完全看不到 —— 那是移动端「功能不完整」的实质缺口。
+  // 粗指针设备上改为「点徽标看说明，点别处收起」。
+  const _coarse = () => !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
   function bindTip(el, linesFn) {
     // stopPropagation：外层容器（如情报中心 quoteRow 整行）也绑了 tip，
     // 冒泡上去会让外层的 handler 后跑并覆盖内层——悬停真实性徽标却显示整行的提示。
@@ -97,6 +103,40 @@
     el.addEventListener("mouseenter", e => { e.stopPropagation(); showTip(linesFn(), e.clientX, e.clientY); });
     el.addEventListener("mousemove", e => { e.stopPropagation(); showTip(linesFn(), e.clientX, e.clientY); });
     el.addEventListener("mouseleave", hideTip);
+    el.addEventListener("click", e => {
+      if (!_coarse()) return;
+      // 触屏上点徽标是「看这条说明」，不该顺带打开整行详情
+      e.stopPropagation(); e.preventDefault();
+      const r = el.getBoundingClientRect();
+      if (_tip && _tip.classList.contains("on") && _tip._owner === el) { hideTip(); return; }
+      showTip(linesFn(), r.left, r.bottom);
+      if (_tip) _tip._owner = el;
+    });
+  }
+  // 冒泡阶段（不是捕获）：徽标自己 stopPropagation 后这里就不会跑，
+  // 于是「点徽标显示 / 再点同一枚收起 / 点别处收起」三种手势都成立。
+  document.addEventListener("click", () => { if (_coarse()) hideTip(); });
+  // 切页必须收 tooltip：否则上一页徽标的说明会浮在新页面上（实测从提及明细带进阵营深挖）。
+  window.addEventListener("hashchange", hideTip);
+
+  // 一次深挖 / 机会雷达是几次到十几次大模型调用。切页时异步守卫会丢弃过期响应（正确），
+  // 但这两个端点**不落库**，丢了就真没了。用 sessionStorage 按租户缓存最后一轮，
+  // 回到页面自动还原并标明「上一轮 · 时间」，与副驾驶的会话历史同一套做法。
+  function lastRunKey(kind, orgId) { return "radar_last_" + kind + "_" + (orgId == null ? "anon" : orgId); }
+  function lastRunSave(kind, orgId, payload) {
+    try { sessionStorage.setItem(lastRunKey(kind, orgId), JSON.stringify(payload)); } catch (e) { /* 配额满就算了 */ }
+  }
+  function lastRunLoad(kind, orgId) {
+    try { return JSON.parse(sessionStorage.getItem(lastRunKey(kind, orgId)) || "null"); } catch (e) { return null; }
+  }
+  function lastRunClear(kind, orgId) { try { sessionStorage.removeItem(lastRunKey(kind, orgId)); } catch (e) {} }
+  function restoredBar(at, onClear) {
+    const bar = E("div", "sub");
+    bar.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px";
+    const when = String(at || "").slice(5, 16).replace("T", " ");
+    bar.append(E("span", null, "↩ 上一轮结果（" + when + "）· 本次会话内缓存，重新运行会覆盖"));
+    const x = E("button", "btn sec sm", "清除"); x.onclick = onClear; bar.append(x);
+    return bar;
   }
 
   // ---------- 角色权限：后端 require_role 对 member 返回 403，这里提前禁用并说明原因 ----------
@@ -115,6 +155,18 @@
     return btn;
   }
   // ---------- 统一错误盒：标题 + 原因 + 重试（替代「静默失败永久转圈」） ----------
+  // 采集失败文案归一：后端把上游英文原样带出来（实测「全域检索全部失败：大疆 影石: quota exceeded」），
+  // 中文界面上读着突兀，也没告诉用户「还能用什么」。这里只翻译+补出路，不掩盖失败本身。
+  function harvestErr(msg) {
+    const s = String(msg == null ? "执行失败" : msg);
+    if (/quota\s*exceeded|额度耗尽|30001|rate\s*limit/i.test(s)) {
+      return "知乎开放接口当日共享额度已用尽（自然日 00:00 重置）。" +
+             "库内随包的真实采集快照不受影响，可照常浏览、分析、导出；新内容请明日再采。";
+    }
+    if (/Access Secret|鉴权失败|20001/i.test(s)) return "知乎 Access Secret 无效或过期，请在 developer.zhihu.com/profile 重新生成后配置。";
+    return s;
+  }
+
   function errBox(msg, onRetry, title) {
     const b = E("div", "err-box");
     b.append(E("div", "err-box-t", title || "⚠ 加载失败"));
@@ -227,18 +279,18 @@
     let area = `M ${x(0)} ${h - pad}`; trend.forEach((d, i) => area += ` L ${x(i)} ${y(d.total)}`); area += ` L ${x(n - 1)} ${h - pad} Z`; svg.append(S("path", { d: area, fill: "url(#tg)" }));
     let line = ""; trend.forEach((d, i) => line += (i ? " L" : "M") + ` ${x(i)} ${y(d.total)}`); svg.append(S("path", { d: line, fill: "none", stroke: "#7c4dff", "stroke-width": 2.5 }));
     let neg = ""; trend.forEach((d, i) => neg += (i ? " L" : "M") + ` ${x(i)} ${y(d.negative)}`); svg.append(S("path", { d: neg, fill: "none", stroke: "#e0524a", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
-    trend.forEach((d, i) => { if (d.total) { const c = S("circle", { cx: x(i), cy: y(d.total), r: 4, fill: "#7c4dff" }); c.style.cursor = "pointer"; bindTip(c, () => [d.date, `总声量 ${d.total}`, `负面 ${d.negative}`]); svg.append(c); } });
+    trend.forEach((d, i) => { if (d.total) { const c = S("circle", { cx: x(i), cy: y(d.total), r: 4, fill: "#7c4dff" }); c.style.cursor = "help"; bindTip(c, () => [d.date, `总声量 ${d.total}`, `负面 ${d.negative}`]); svg.append(c); } });
     [0, n - 1].forEach(i => { const t = S("text", { x: x(i), y: h - 8, "text-anchor": i ? "end" : "start", "font-size": 10, fill: "#9aa1b0" }); t.textContent = trend[i].date; svg.append(t); });
     return svg;
   }
-  function donut(risk) {
+  function donut(risk, onDrill) {
     risk = risk || {};
     const size = 150, r = 58, cx = size / 2, cy = size / 2, C = 2 * Math.PI * r;
     const svg = S("svg", { viewBox: `0 0 ${size} ${size}`, width: "150", height: "150" });
     const segs = [["low", "#12a37a"], ["medium", "#e0a23a"], ["high", "#e07a3a"], ["critical", "#e0524a"]];
     const total = segs.reduce((s, [k]) => s + (risk[k] || 0), 0), denom = total || 1;
     let off = 0; svg.append(S("circle", { cx, cy, r, fill: "none", stroke: "#f1f3f8", "stroke-width": 18 }));
-    segs.forEach(([k, col]) => { const v = risk[k] || 0; if (!v) return; const frac = v / denom; const seg = S("circle", { cx, cy, r, fill: "none", stroke: col, "stroke-width": 18, "stroke-dasharray": `${frac * C} ${C}`, "stroke-dashoffset": -off * C, transform: `rotate(-90 ${cx} ${cy})` }); seg.style.cursor = "pointer"; bindTip(seg, () => [`${riskLabel[k]}风险`, `${v} 条 · 占 ${Math.round(frac * 100)}%`]); svg.append(seg); off += frac; });
+    segs.forEach(([k, col]) => { const v = risk[k] || 0; if (!v) return; const frac = v / denom; const seg = S("circle", { cx, cy, r, fill: "none", stroke: col, "stroke-width": 18, "stroke-dasharray": `${frac * C} ${C}`, "stroke-dashoffset": -off * C, transform: `rotate(-90 ${cx} ${cy})` }); seg.style.cursor = onDrill ? "pointer" : "help"; bindTip(seg, () => [`${riskLabel[k]}风险`, `${v} 条 · 占 ${Math.round(frac * 100)}%`]); if (onDrill) seg.addEventListener("click", e => { if (_coarse() && _tip && _tip._owner === seg) return; e.stopPropagation(); onDrill(k); }); svg.append(seg); off += frac; });
     const t = S("text", { x: cx, y: cy + 7, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: "#161a23" }); t.textContent = total; svg.append(t);
     return svg;
   }
@@ -640,11 +692,12 @@
   }
   async function openQuestion(evKey) {
     const C = App.ctx(), back = document.getElementById("modalBody").firstChild;
+    let alive = null;
     try {
       // 先立刻开抽屉放 spinner：回拉期间不能是「死点击」。基线在 spinner 之后取。
       const sp = E("div"); sp.append(E("h3", null, "知乎问题 · 一问多答"), E("div", "spinner"), E("div", "sub", "正在载入该问题下的回答…"));
       C.modal(sp);
-      const alive = modalGuard(C);
+      alive = modalGuard(C);
       const r = await App.get("/questions/" + encodeURIComponent(evKey));
       if (!alive()) return;
       const w = E("div"); w.append(E("h3", null, "知乎问题 · 一问多答"));
@@ -657,14 +710,23 @@
       w.append(E("div", "sub", "按赞同倒序展示本库 Top " + ans.length + " 条回答（共 " + rpNum(r.answer_count) + " 条）"));
       const list = E("div", "dv-list"); ans.forEach(m => list.append(drillRow(m, C))); w.append(list);
       w.append(drillActions(back, C)); C.modal(w);
-    } catch (e) { App.toast(e.message, "err"); }
+    } catch (e) {
+      App.toast(e.message, "err");
+      // 从前这里只 toast：原详情已被 spinner 覆盖，弹窗永远停在「正在载入…」，
+      // 用户既看不到失败原因也没有重试入口。必须在弹窗里给出错误态 + 重试 + 返回。
+      if (alive && !alive()) return;
+      const w = E("div"); w.append(E("h3", null, "知乎问题 · 一问多答"));
+      w.append(errBox(e.message, () => openQuestion(evKey), "⚠ 该问题下的回答载入失败"));
+      w.append(drillActions(back, C)); C.modal(w);
+    }
   }
   async function openAuthor(name) {
     const C = App.ctx(), back = document.getElementById("modalBody").firstChild;
+    let alive = null;
     try {
       const sp = E("div"); sp.append(E("h3", null, "答主画像"), E("div", "spinner"), E("div", "sub", "正在载入该答主的画像与发文…"));
       C.modal(sp);
-      const alive = modalGuard(C);
+      alive = modalGuard(C);
       const r = await App.get("/authors/" + encodeURIComponent(name));
       if (!alive()) return;
       const w = E("div"); w.append(E("h3", null, "答主画像"));
@@ -679,14 +741,20 @@
       w.append(E("div", "sub", "按赞同倒序展示 Top " + ms.length + " 条（本库共 " + rpNum(r.mention_count) + " 条）"));
       const list = E("div", "dv-list"); ms.forEach(m => list.append(drillRow(m, C))); w.append(list);
       w.append(drillActions(back, C)); C.modal(w);
-    } catch (e) { App.toast(e.message, "err"); }
+    } catch (e) {
+      App.toast(e.message, "err");
+      if (alive && !alive()) return;   // 同 openQuestion：失败不能把用户困在永久 spinner 里
+      const w = E("div"); w.append(E("h3", null, "答主画像"));
+      w.append(errBox(e.message, () => openAuthor(name), "⚠ 该答主画像载入失败"));
+      w.append(drillActions(back, C)); C.modal(w);
+    }
   }
 
   function mentionEl(m, C) {
     const w = E("div", "mention"); const h = E("div", "mention-h");
     h.append(E("span", "mention-author", m.author ? "@" + m.author : "作者未返回"));
     // 缺失 ≠ 0：接口没给赞同就明说「未返回」，绝不显示 ▲0，也不静默省略让用户以为没人赞
-    if (m.upvotes != null) h.append(E("span", "mention-up", "▲ " + m.upvotes));
+    if (m.upvotes != null) h.append(E("span", "mention-up", "▲ " + rpSep(rpNum(m.upvotes))));
     else { const na = E("span", "mention-up-na", "▲ 未返回"); na.title = "接口未返回赞同数，不代表 0"; h.append(na); }
     const sb = srcBadge(m); if (sb) h.append(sb);
     if (m.is_org_account) h.append(badge("s-neutral", "机构号"));
@@ -709,7 +777,11 @@
     if (m.risk_reason) w.append(E("div", "mention-text", "⚠ " + excerpt(m.risk_reason, 120)));
     const f = E("div", "mention-foot"); (m.topics || []).forEach(t => f.append(E("span", "topic", t)));
     if (m.url) { const a = E("a", "link", "原文 ↗"); a.href = safeUrl(m.url); a.target = "_blank"; a.rel = "noopener noreferrer"; a.onclick = e => e.stopPropagation(); f.append(a); }
-    w.append(f); w.style.cursor = "pointer"; w.onclick = () => mentionDetail(m, C); return w;
+    w.append(f); w.style.cursor = "pointer";
+    // mentionDetail 是 async：不 catch 的话它内部抛错只会变成控制台未处理拒绝，
+    // 用户点了整行却毫无反馈（copilot 那边已显式 catch，这里从前没有）。
+    w.onclick = () => { const p = mentionDetail(m, C); if (p && p.catch) p.catch(e => App.toast(e.message || "详情载入失败", "err")); };
+    return w;
   }
   // V12 契约 C5：列表 payload 的 content 是原文前缀、comments 恒为 []。
   // 详情要展示全文与真实评论，必须按 id 回拉 GET /mentions/{id}（该端点保持全文 + 全量评论）。
@@ -785,7 +857,17 @@
     }
     return wrap;
   }
-  function renderTheater(host, r, draft, C) {
+  // 统一的复制入口：navigator.clipboard 在受限上下文（iframe / 非安全源 / 权限策略）会抛，
+  // 必须有 execCommand 兜底，否则「复制终版声明」这种核心动作在评委环境里直接失败。
+  async function copyPlain(txt) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); return true; } } catch (e) { /* 降级 */ }
+    const ta = E("textarea"); ta.value = txt; ta.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove(); return ok;
+  }
+
+  function renderTheater(host, r, draft, C, hcExisting) {
     host.innerHTML = "";
     const rb = r.risk_before, ra = r.risk_after, drop = Math.max(0, rb - ra);
     const bar = E("div", "rt-compare");
@@ -821,7 +903,10 @@
     const rw = E("div", "rt-rewrite"); rw.append(markPhrases(r.rewrite || "", r.added_commitments, "added")); c3.append(rw);
     if (r.removed_phrases && r.removed_phrases.length) { const rm = E("div", "rt-removed"); rm.append(E("div", "tip-sub", "🗑 已删除的雷区套话：")); r.removed_phrases.forEach(p => rm.append(E("div", "removed-phrase", p))); c3.append(rm); }
     const copy = E("button", "btn sm", "📋 复制终版声明"); copy.style.marginTop = "10px";
-    copy.onclick = async () => { try { await navigator.clipboard.writeText(r.rewrite || ""); copy.textContent = "✓ 已复制"; setTimeout(() => copy.textContent = "📋 复制终版声明", 1600); } catch { App.toast("复制失败，请手动选择", "err"); } };
+    copy.onclick = async () => {
+      if (await copyPlain(r.rewrite || "")) { copy.textContent = "✓ 已复制"; setTimeout(() => copy.textContent = "📋 复制终版声明", 1600); }
+      else App.toast("复制失败，请手动选择", "err");
+    };
     c3.append(copy);
     cols.append(c1, c2, c3); host.append(cols);
     if (r.fixes && r.fixes.length) { const fx = E("div", "card"); fx.style.marginTop = "16px"; fx.append(E("div", "card-h", "蓝队改动要点")); r.fixes.forEach(x => fx.append(E("div", "sub", "• " + x))); host.append(fx); }
@@ -836,12 +921,8 @@
     const b = E("button", "btn sm sec", label);
     b.onclick = async () => {
       const t = typeof textFn === "function" ? textFn() : textFn;
-      try { await navigator.clipboard.writeText(t || ""); b.textContent = "✓ 已复制"; }
-      catch {
-        const ta = E("textarea"); ta.value = t || ""; document.body.append(ta); ta.select();
-        try { document.execCommand("copy"); b.textContent = "✓ 已复制"; } catch { App.toast("复制失败，请手动选择", "err"); }
-        ta.remove();
-      }
+      if (await copyPlain(t || "")) b.textContent = "✓ 已复制";
+      else App.toast("复制失败，请手动选择", "err");
       setTimeout(() => b.textContent = label, 1600);
     };
     return b;
@@ -910,42 +991,69 @@
       pack.disabled = false; pack.textContent = "📦 一键生成四渠道公关弹药包";
     };
 
+    // 页面已经挂了历史卡就复用（只刷新），否则自己挂一张 —— 绝不挂出两张同名卡。
+    if (hcExisting) { hcExisting.reload(); }
+    else { const hc = redteamHistory(C, host); host.append(hc.el); hc.reload(); }
+  }
+
+  // 压测历史存档：**独立组件**，页面一进来就挂，不只在跑完一轮之后才出现。
+  // 一轮真实压测 = 7 次大模型调用。切页时异步守卫会丢弃过期响应（正确），
+  // 但结果已落库；从前历史表只在 renderTheater 里挂，用户切一下页回来就什么都看不到，
+  // 等于刚花钱跑的结果凭空消失。现在进页面即可见，且每行可「查看」重开完整剧场。
+  function redteamHistory(C, host) {
     const hist = E("div", "card"); hist.style.marginTop = "16px";
     hist.append(E("div", "card-h", "🗂 压测历史存档"));
-    const hbody = E("div"); hist.append(hbody); host.append(hist);
-    const hgen = C.state._gen; let hseq = 0;
-    async function loadHistory() {
+    const hbody = E("div"); hist.append(hbody);
+    const hgen = C.state._gen, org0 = C.state.orgId; let hseq = 0;
+    const alive = () => C.state._gen === hgen && C.state.orgId === org0;
+    async function open(row, btn) {
+      const t0 = btn.textContent; btn.disabled = true; btn.textContent = "载入中…";
+      const my = ++hseq;
+      try {
+        const r = await C.get("/pr-redteam/" + row.id);
+        if (!alive() || my !== hseq) return;
+        const box = E("div"); box.style.marginTop = "16px";
+        hist.before(box);
+        renderTheater(box, r, r.draft || row.draft || "", C, { el: hist, reload });
+        box.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (e) { if (alive()) C.toast(e.message, "err"); }
+      finally { btn.disabled = false; btn.textContent = t0; }
+    }
+    async function reload() {
       const my = ++hseq;
       try {
         const d = await C.get("/pr-redteam/history");
-        if (C.state._gen !== hgen || my !== hseq) return;   // 已切页/有更新的请求 → 丢弃过期响应
+        if (!alive() || my !== hseq) return;   // 已切页/切租户/有更新的请求 → 丢弃过期响应
         hbody.innerHTML = "";
         const items = (d && d.items) || [];
         if (!items.length) { hbody.append(E("div", "empty", "暂无压测记录")); return; }
         const sc = E("div", "in-scroll"), t = E("table", "tbl in-tbl");
-        t.innerHTML = "<thead><tr><th>#</th><th>草稿</th><th>烈度</th><th>R1→R2</th><th>降幅</th><th>来源</th><th>时间</th></tr></thead>";
+        t.innerHTML = "<thead><tr><th>#</th><th>草稿</th><th>烈度</th><th>R1→R2</th><th>降幅</th><th>来源</th><th>时间</th><th>操作</th></tr></thead>";
         const tb = E("tbody");
         items.forEach(x => {
           const tr = E("tr");
           // E() 的第三参走 textContent，直接塞元素会被字符串化成 [object HTMLSpanElement]。
-          // 徽标必须先建空 td 再 append。
+          // 徽标与按钮必须先建空 td 再 append。
           const src = E("td");
           src.append(x.demo ? badge("s-neutral", "演示 · 原创虚构") : badge("s-positive", "大模型压测"));
+          const act = E("td"); const vb = E("button", "btn sm sec", "查看");
+          vb.onclick = () => open(x, vb); act.append(vb);
           tr.append(E("td", null, String(x.id)), E("td", null, x.draft || "—"),
             E("td", null, x.intensity_label || x.intensity),
             E("td", null, `${x.risk_before}% → ${x.risk_after}%` + (x.has_round3 ? " (R3)" : "")),
             E("td", null, "−" + x.drop + "pp"),
             src,
-            E("td", null, (x.created_at || "").slice(5, 16).replace("T", " ")));
+            E("td", null, (x.created_at || "").slice(5, 16).replace("T", " ")),
+            act);
           tb.append(tr);
         });
         t.append(tb); sc.append(t); hbody.append(sc);
       } catch (e) {
-        if (C.state._gen !== hgen || my !== hseq) return;
-        hbody.innerHTML = ""; hbody.append(errBox(e.message, loadHistory, "⚠ 压测历史加载失败"));
+        if (!alive() || my !== hseq) return;
+        hbody.innerHTML = ""; hbody.append(errBox(e.message, reload, "⚠ 压测历史加载失败"));
       }
     }
-    loadHistory();
+    return { el: hist, reload };
   }
 
   function ammoPanel(d) {
@@ -1096,6 +1204,8 @@
       compact.append(cinfo, rerun);
       input.append(full, compact); host.append(input);
       const out = E("div"); out.style.marginTop = "18px"; host.append(out);
+      // 历史存档进页面就挂：切页丢掉的那一轮结果已经落库，回来必须还能看到并重开。
+      const hc = redteamHistory(C, host); host.append(hc.el); hc.reload();
       cinfo.onclick = () => input.classList.remove("collapsed");
       async function run() {
         const d = draft.value.trim();
@@ -1124,7 +1234,7 @@
             else { if (C.state._gen === rgen) { out.innerHTML = ""; out.append(E("div", "empty", e.message)); } return; }
           }
           if (C.state._gen !== rgen) return;   // 已切页：不再往卸载的容器里写结果
-          renderTheater(out, r, d, C);
+          renderTheater(out, r, d, C, hc);
           input.classList.add("collapsed");   // 出结果即折叠输入卡，对比条 + 三段剧场首屏可见
         } catch (e) {
           // 兜底：连演示回落请求也失败时如实报错，而不是让进度条永远转下去
@@ -1277,7 +1387,8 @@
       tc.append(E("div", "card-h", `提及声量趋势 · 近 ${win} 天`), trendChart(a.trend));
       if (outWin > 0) tc.append(E("div", "sub", `按发布时间分桶：窗口内 ${inWin} 条，另有 ${outWin} 条发布于 ${win} 天之前（历史快照，不计入本图，但计入上方全量指标）。`));
       const tl = E("div", "legend"); [["#7c4dff", "总声量"], ["#e0524a", "负面"]].forEach(([c, l]) => { const sp = E("span"); const dot = E("i", "dot"); dot.style.background = c; sp.append(dot, document.createTextNode(l)); tl.append(sp); }); tc.append(tl);
-      const dc = E("div", "card"); dc.append(E("div", "card-h", "风险分布（点击下钻）")); const dw = E("div"); dw.style.cssText = "display:flex;align-items:center;gap:22px"; dw.append(donut(a.risk)); const dl = E("div"); [["low", "低"], ["medium", "中"], ["high", "高"], ["critical", "严重"]].forEach(([r, l]) => { const line = E("div"); line.style.cssText = "display:flex;align-items:center;gap:8px;margin:7px 0;cursor:pointer"; line.append(riskBadge(r), E("span", null, ((a.risk || {})[r] || 0) + " 条")); line.onclick = () => { C.state._filter = { risk: r }; C.navigate("mentions"); }; dl.append(line); }); dw.append(dl); dc.append(dw);
+      const drill = r => { C.state._filter = { risk: r }; C.navigate("mentions"); };
+      const dc = E("div", "card"); dc.append(E("div", "card-h", "风险分布（点色块或右侧图例下钻）")); const dw = E("div"); dw.style.cssText = "display:flex;align-items:center;gap:22px"; dw.append(donut(a.risk, drill)); const dl = E("div"); [["low", "低"], ["medium", "中"], ["high", "高"], ["critical", "严重"]].forEach(([r, l]) => { const line = E("div"); line.style.cssText = "display:flex;align-items:center;gap:8px;margin:7px 0;cursor:pointer"; line.append(riskBadge(r), E("span", null, ((a.risk || {})[r] || 0) + " 条")); line.onclick = () => drill(r); dl.append(line); }); dw.append(dl); dc.append(dw);
       row.append(tc, dc); host.append(row);
       const row2 = E("div", "grid g2"); row2.style.marginTop = "18px"; const tpc = E("div", "card"); tpc.append(E("div", "card-h", "热议主题"), topicBars(a.topics));
       const ac = E("div", "card"); ac.append(E("div", "card-h", "真实性分布"), E("div", "in-note", "以下分类非知乎官方标记：真实采集条目由大模型判定，离线演示条目为语料预设标签。两者都可能与事实不符，处置前请复核原文。")); const au = a.authenticity || {}; const al = E("div"); [["real_user", "真实用户"], ["suspected_ad", "疑似软广"], ["suspected_troll", "疑似水军"], ["sarcasm", "反串"]].forEach(([k, l]) => { const line = E("div"); line.style.cssText = "display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid var(--line)"; line.append(E("span", "sub", l), E("span", null, String(au[k] || 0))); al.append(line); }); ac.append(al);
@@ -1344,14 +1455,22 @@
       return merged;
     } catch (e) { return null; }
   }
-  // 热榜观点没有 mention_id，无法走 /mentions/{id}：只能按话题回拉，再按作者+赞同定位那一条
+  // 热榜观点没有 mention_id，无法走 /mentions/{id}：只能按话题回拉，再在完整观点里定位那一条。
+  // **绝不能拿 作者+赞同 当主键**：真实 question_answers 两者恒为 null，
+  // null===null && rpNum(null)===rpNum(null) 恒真 → ops.find 永远命中 ops[0]，
+  // 点第 2~5 条「查看全文」弹出的是第 1 条的正文与**原帖链接**——把甲回答冒充成乙回答。
+  // 主键顺序：接口 ContentToken → 真实链接 → 正文前缀 → 作者+赞同（仅两者都有值，供虚构兜底）。
   async function fetchFullOpinion(t, o, C) {
     const full = await fetchFullTopic(t, C);
     if (!full) return { ...o, _fetch_failed: true };
     const ops = full.opinions || [];
+    const eid = rpStr(o.external_id), ourl = rpStr(o.url);
     const prefix = rpStr(o.content).slice(0, 40);
-    const hit = ops.find(x => x.author === o.author && rpNum(x.upvotes) === rpNum(o.upvotes))
-      || (prefix.length >= 8 ? ops.find(x => rpStr(x.content).startsWith(prefix)) : null);
+    const hit = (eid ? ops.find(x => rpStr(x.external_id) === eid) : null)
+      || (ourl ? ops.find(x => rpStr(x.url) === ourl) : null)
+      || (prefix.length >= 8 ? ops.find(x => rpStr(x.content).startsWith(prefix)) : null)
+      || (o.author != null && o.upvotes != null
+        ? ops.find(x => x.author === o.author && rpNum(x.upvotes) === rpNum(o.upvotes)) : null);
     return hit ? { ...o, ...hit, truncated: false } : { ...o, _fetch_failed: true };
   }
 
@@ -1407,7 +1526,8 @@
         const r = E("div", "hot-row");
         r.append(E("div", "hot-rank" + (i < 3 ? " top" : ""), String(i + 1)));
         const body = E("div");
-        body.append(E("div", "hot-title", t.title));
+        const titleEl = E("div", "hot-title", t.title);
+        body.append(titleEl);
         const meta = E("div", "hot-meta");
         const heat = E("div", "hot-heat");
         // 热度未提供时不画进度条：4% 的最小宽度会让「没有数据」看起来像「有一点热度」
@@ -1460,9 +1580,11 @@
         }
         paintOps();
         const acts = E("div", "hot-acts");
+        let expBtn = null;
         if (opCount()) {
           const label = n => (n ? "▴ 收起" : "▾ 展开") + ` ${opCount()} ${opWord(topic.opinions)}`;
           const exp = E("button", "btn sec sm", label(false));
+          expBtn = exp;
           exp.onclick = async () => {
             const open = !ops.classList.contains("open");
             if (open && topic.opinions_truncated) {
@@ -1489,6 +1611,23 @@
           C.navigate("redteam");
         };
         acts.append(rt);
+        // 标题可点：提及列表整行可点，热榜标题从前是纯文本，评委连点无反应。
+        // 有观点就等价于点「展开」，没有观点但有原帖链接就打开原帖。
+        if (expBtn) {
+          titleEl.classList.add("hot-title-link"); titleEl.tabIndex = 0;
+          titleEl.setAttribute("role", "button");
+          bindTip(titleEl, () => ["点击展开该话题下的回答摘要"]);
+          const fire = () => expBtn.click();
+          titleEl.onclick = fire;
+          titleEl.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire(); } };
+        } else if (t.url) {
+          titleEl.classList.add("hot-title-link"); titleEl.tabIndex = 0;
+          titleEl.setAttribute("role", "button");
+          bindTip(titleEl, () => ["本话题未返回回答摘要", "点击打开知乎原话题"]);
+          const fire = () => window.open(safeUrl(t.url), "_blank", "noopener");
+          titleEl.onclick = fire;
+          titleEl.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire(); } };
+        }
         body.append(acts, ops); r.append(body); return r;
       }
 
@@ -1541,7 +1680,15 @@
         items.forEach((t, i) => list.append(row(t, start + i, maxHeat)));
         off = start + items.length;
         const prev = list.querySelector(".hot-more"); if (prev) prev.remove();
-        if (off < (d.total || 0)) {
+        // 追加回来 0 条却还 off<total（并发刷新刚删过话题）时，从前会重建一颗
+        // 点了没反应的「加载更多」，用户陷入死循环。改为如实说明并给「重新加载」。
+        if (append && !items.length) {
+          const note = E("div", "sub", `没有更多话题了（榜单已变化，当前共 ${d.total || 0} 个）`);
+          note.style.marginTop = "12px";
+          const re = E("button", "btn sec sm", "↻ 重新加载榜单"); re.style.marginLeft = "10px";
+          re.onclick = () => load();
+          note.append(re); list.append(note);
+        } else if (off < (d.total || 0)) {
           const more = E("button", "btn sec hot-more", `加载更多（已显示 ${off} / ${d.total}）`);
           more.style.marginTop = "12px";
           more.onclick = async () => { more.disabled = true; const t0 = more.textContent; more.textContent = "加载中…"; try { await load(true); } finally { more.disabled = false; more.textContent = t0; } };
@@ -1583,11 +1730,13 @@
         try {
           try {
             const r = await C.post("/opportunity-radar" + (d ? "?demo=true" : ""));
+            lastRunSave("opp", C.state.orgId, { at: new Date().toISOString(), data: r });
             if (!alive()) return;
             render(r);
           } catch (e) {
             if (!alive() || !/ZHIHU_ACCESS_SECRET|配置/.test(e.message)) throw e;
             const r = await C.post("/opportunity-radar?demo=true");
+            lastRunSave("opp", C.state.orgId, { at: new Date().toISOString(), data: r });
             if (!alive()) return;
             render(r);
             C.toast("未配置知乎源，展示演示机会", "ok");
@@ -1646,6 +1795,11 @@
       }
       btn.onclick = () => run(false); demo.onclick = () => run(true);
       card.append(btn, demo, out); host.append(card);
+      const last = lastRunLoad("opp", C.state.orgId);
+      if (last && last.data && Array.isArray(last.data.opportunities)) {
+        render(last.data);
+        out.prepend(restoredBar(last.at, () => { lastRunClear("opp", C.state.orgId); out.innerHTML = ""; }));
+      }
     }
   };
 
@@ -1713,7 +1867,7 @@
               else {
                 btn.disabled = false; btn.textContent = label; btn.title = ""; btn.onclick = origClick;
                 if (s.status === "done") { C.toast(`新增 ${s.new}，失败 ${s.failed || 0}，告警 ${s.alerts}` + (s.questions_probed ? ` · 深翻 ${s.questions_probed} 个问题 / ${s.dimensions} 维检索` : ""), "ok"); C.refresh(); }
-                else C.toast(s.error || "失败", "err");
+                else C.toast(harvestErr(s.error), "err");
               }
             };
             poll();
@@ -1974,11 +2128,14 @@
         try {
           try {
             const r = await C.post("/deep-dive", demo ? { demo: true } : { question_url: url.value.trim() });
+            // 先缓存再判存活：切页时这一轮已经花掉大模型调用，丢了就找不回来
+            lastRunSave("dive", C.state.orgId, { at: new Date().toISOString(), input: demo ? "" : url.value.trim(), data: r });
             if (!alive()) return;
             renderInsight(r);
           } catch (e) {
             if (!alive() || !/ZHIHU_ACCESS_SECRET|配置/.test(e.message)) throw e;
             const r = await C.post("/deep-dive", { demo: true });
+            lastRunSave("dive", C.state.orgId, { at: new Date().toISOString(), input: "", data: r });
             if (!alive()) return;
             renderInsight(r);
             C.toast("未配置知乎源，展示演示深挖", "ok");
@@ -1994,6 +2151,14 @@
       btn.onclick = () => run(false); demoBtn.onclick = () => run(true);
       card.append(E("label", "fl", "知乎问题链接"), url, row, out); host.append(card);
       if (C.state._diveUrl) { url.value = C.state._diveUrl; C.state._diveUrl = null; run(false); }
+      else {
+        const last = lastRunLoad("dive", C.state.orgId);
+        if (last && last.data && last.data.insight) {
+          if (last.input) url.value = last.input;
+          renderInsight(last.data);
+          out.prepend(restoredBar(last.at, () => { lastRunClear("dive", C.state.orgId); out.innerHTML = ""; }));
+        }
+      }
     }
   };
 
@@ -2024,7 +2189,22 @@
                              "根因引用逐字取自库内原文，可点开逐条核对"]);
           hh.append(tb);
         }
-        const exp = E("button", "link", "导出 Markdown ↓"); exp.style.cssText = "margin-left:auto;background:none;border:none;cursor:pointer"; exp.onclick = async () => { try { const res = await fetch("/api/v1/reports/" + r.id + "/export", { headers: { Authorization: "Bearer " + C.state.token, "X-Org-Id": C.state.orgId } }); if (!res.ok) throw new Error("导出失败"); const text = await res.text(); const blob = new Blob([text], { type: "text/markdown;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "舆情简报_" + r.id + ".md"; a.click(); URL.revokeObjectURL(a.href); C.toast("已导出 Markdown", "ok"); } catch (e) { C.toast(e.message, "err"); } }; hh.append(exp);
+        const exp = E("button", "link", "导出 Markdown ↓"); exp.style.cssText = "margin-left:auto;background:none;border:none;cursor:pointer";
+        exp.onclick = async () => {
+          if (exp.disabled) return;
+          exp.disabled = true; const t0 = exp.textContent; exp.textContent = "导出中…";
+          try {
+            // 带鉴权取文本；401 必须与全站一致地触发登出，而不是只 toast「导出失败」
+            const res = await fetch("/api/v1/reports/" + r.id + "/export", { headers: { Authorization: "Bearer " + C.state.token, "X-Org-Id": C.state.orgId } });
+            if (res.status === 401) { App.logout(); throw new Error("登录已失效"); }
+            if (!res.ok) { let m = "导出失败"; try { const j = await res.json(); if (typeof j.detail === "string") m = j.detail; } catch (x) {} throw new Error(m); }
+            const text = await res.text();
+            const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "舆情简报_" + r.id + ".md"; a.click(); URL.revokeObjectURL(a.href);
+            C.toast("已导出 Markdown", "ok");
+          } catch (e) { C.toast(e.message, "err"); }
+          finally { exp.disabled = false; exp.textContent = t0; }
+        }; hh.append(exp);
         const html = E("button", "btn sm", "📄 导出高管战报 (HTML/PDF)"); html.style.marginLeft = "10px";
         html.onclick = async () => {
           html.disabled = true; html.textContent = "生成中…";

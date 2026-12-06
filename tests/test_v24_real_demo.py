@@ -434,3 +434,26 @@ def test_mentions_notice_follows_the_source_filter(c):
     assert "原创虚构" in only_f and "zhihu_search" not in only_f, only_f
     only_r = c.get("/api/v1/mentions?limit=1&demo=false", headers=H).json()["notice"]
     assert "zhihu_search" in only_r and "原创虚构" not in only_r, only_r
+
+
+def test_full_opinion_lookup_keys_on_content_token_not_null_author():
+    """「查看全文」回拉后必须按 ContentToken/链接定位那一条，不能按 作者+赞同。
+
+    真实 question_answers 的 author 与 upvotes 恒为 null（150/150），
+    `x.author === o.author && rpNum(x.upvotes) === rpNum(o.upvotes)` 于是恒真，
+    ops.find 永远返回 ops[0] —— 点第 2~5 条会弹出第 1 条的正文与**原帖链接**，
+    把甲回答冒充成乙回答。这是换源直接引出的缺陷，不是历史问题。
+    """
+    src = (ROOT / "webapp" / "pages.js").read_text(encoding="utf-8")
+    i = src.index("async function fetchFullOpinion(")
+    body = src[i:src.index("\n  }", i)]
+    code = "\n".join(ln for ln in body.splitlines() if not ln.lstrip().startswith("//"))
+    assert "x.external_id" in code, "回拉定位没有用接口 ContentToken 当主键"
+    assert "x.url" in code, "回拉定位缺少真实链接兜底"
+    # 作者+赞同 只允许作为**两者都非 null** 时的最后兜底（虚构档案没有 external_id/url）
+    if "x.author === o.author" in code:
+        assert "o.author != null && o.upvotes != null" in code, \
+            "作者+赞同 兜底未加非空守卫，真实热榜下会恒命中第一条"
+    # 主键必须排在作者兜底之前
+    if "x.author === o.author" in code:
+        assert code.index("x.external_id") < code.index("x.author === o.author")

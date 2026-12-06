@@ -1314,6 +1314,25 @@ def pr_redteam_history(org: Organization = Depends(current_org), db: Session = D
     return ammo.history(db, org)
 
 
+@api.get("/pr-redteam/{run_id:int}")
+def pr_redteam_get(run_id: int, org: Organization = Depends(current_org), db: Session = Depends(get_db)):
+    """取回某一轮压测的**完整**结果，用于从历史存档重开剧场。
+
+    为什么必须有这个口：一轮真实压测是 7 次大模型调用。前端切页时异步守卫会丢弃
+    过期响应（那是对的，不能往卸载的容器里写），但**服务端已经落库**——
+    没有这个口，用户切一下页就永久看不到自己刚花钱跑出来的结果，
+    历史表又只有摘要，等于结果凭空消失。_own_run 保证跨组织取不到。
+    """
+    run = _own_run(db, org, run_id)
+    r = dict(run.result_json or {})
+    r["run_id"] = run.id
+    r.setdefault("intensity", run.intensity)
+    r["intensity_label"] = services.intensity_conf(run.intensity)["label"]
+    r["draft"] = run.draft or ""
+    r["created_at"] = run.created_at.isoformat() if run.created_at else None
+    return r
+
+
 @api.get("/quota")
 def quota(org: Organization = Depends(current_org)):
     if not zhihu_api.configured():

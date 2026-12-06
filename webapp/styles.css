@@ -486,3 +486,15 @@ mark.added{background:rgba(18,163,122,.16);color:#0e8a66;padding:1px 2px;border-
   a.link{display:inline-flex;align-items:center;min-height:36px;padding:6px 8px;margin:-6px -4px}
   .mention-foot{gap:10px}
 }
+/* 弹窗关闭钮：从前全站弹窗既没有 ✕、也不认 Esc、点遮罩也不关。
+   异步详情一旦失败停在 spinner，用户就被困在弹窗里，只能去点遮罩边缘碰运气。 */
+.modal-x{position:fixed;top:16px;right:18px;z-index:51;width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:17px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.modal-x:hover{border-color:var(--brand);color:var(--brand)}
+@media(max-width:560px){.modal-x{top:10px;right:10px;width:44px;height:44px}}
+
+/* 热榜标题可点：与提及列表整行可点保持一致，别让评委对着标题连点没反应。 */
+.hot-title-link{cursor:pointer}
+.hot-title-link:hover{color:var(--brand)}
+.hot-title-link:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:4px}
