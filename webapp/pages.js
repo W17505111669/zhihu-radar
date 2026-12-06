@@ -868,6 +868,8 @@
   }
 
   function renderTheater(host, r, draft, C, hcExisting) {
+    // 历史卡组件在这里就绑定：Round 3 完成后要刷新它，页面没挂就自己挂一张。
+    const hc = hcExisting || redteamHistory(C, host);
     host.innerHTML = "";
     const rb = r.risk_before, ra = r.risk_after, drop = Math.max(0, rb - ra);
     const bar = E("div", "rt-compare");
@@ -978,7 +980,7 @@
         r.rewrite = d.rewrite; r.risk_after = d.risk_after_round3;
         const real = !d.demo && d.round3_ok !== false;
         C.toast(`Round 3 完成 · 可比口径风险 ${d.risk_after_round3}%` + (real ? "" : "（含兜底推导，非全量真实复测）"), real ? "ok" : "");
-        loadHistory();
+        hc.reload();
       } catch (e) { panel.innerHTML = ""; panel.append(errBox(e.message, () => r3.click(), "⚠ Round 3 失败")); }
       r3.disabled = false; r3.textContent = "🎯 Round 3 精准补刀";
     };
@@ -992,8 +994,8 @@
     };
 
     // 页面已经挂了历史卡就复用（只刷新），否则自己挂一张 —— 绝不挂出两张同名卡。
-    if (hcExisting) { hcExisting.reload(); }
-    else { const hc = redteamHistory(C, host); host.append(hc.el); hc.reload(); }
+    if (!hcExisting) host.append(hc.el);
+    hc.reload();
   }
 
   // 压测历史存档：**独立组件**，页面一进来就挂，不只在跑完一轮之后才出现。
