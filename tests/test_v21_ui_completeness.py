@@ -130,9 +130,17 @@ def test_serve_staging_live_flag_is_whitelisted():
 
 def test_full_page_wait_states_have_text():
     """纯 .spinner 的 innerText 为空 —— 用户看到的是「点了没反应」。"""
-    for msg in ("正在扫描知乎高潜问题", "正在深挖该问题的真实高赞回答",
+    for msg in ("正在扫描知乎高潜问题", "正在深挖该问题的真实回答并归纳阵营",
                 "载入热榜话题中…", "载入提及明细中…"):
         assert msg in PAGES, f"等待态缺文字说明：{msg}"
+    # V25n：深挖等待态原文案是「真实高赞回答」。问题回答接口未返回赞同数，无从判断高赞，
+    # 那是替产品打它兑现不了的包票。改文案不是放松本闸门——等待态仍必须有文字，
+    # 且这一行不得再出现「高赞」。
+    # 注意范围：品牌长文与评论区确实带接口返回的真实赞同，那些地方的「高赞」是有据的，
+    # 不能一刀切全文件禁词——那会把有据的表述也判死，是另一种量具坏掉。
+    spin = next((l for l in PAGES.splitlines() if "正在深挖" in l), None)
+    assert spin, "没定位到深挖等待态渲染行"
+    assert "高赞" not in spin, "深挖等待态仍声称「高赞」，而该接口未返回赞同数"
     # 这四处不得再退回裸 spinner 的 innerHTML 写法
     assert 'out.innerHTML = "<div class=\'spinner\'></div>";\n        try {\n          try {\n            const r = await C.post("/deep-dive"' not in PAGES
     assert 'card.innerHTML = "<div class=\'spinner\'></div>";' not in PAGES

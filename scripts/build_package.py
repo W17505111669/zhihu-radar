@@ -89,6 +89,8 @@ INCLUDE = [
     # V25：桌面端 + 移动端逐个按钮实测后钉下的完整性契约（结果不许凭空消失 / 失败不困人 /
     # 触屏能读到来源声明 / 没有假可点的死按钮）。
     "tests/test_v25_ui_completeness.py",
+    "tests/test_v25n_fact_grounding.py",
+    "tests/test_v25n_caliber.py",
 ]
 GLOBS = ["backend/saas/*.py"]
 import re
@@ -195,6 +197,33 @@ def main():
                     if b_doc != size:
                         stale.append(f"{rel}: 写的是 {b_doc:,} 字节")
         per_file[rel] = n_assert
+
+    # V25n：本轮真正每轮都漂的量——前端资源号，此前这道闸门对它**零覆盖**。
+    # 实测过的翻车：文档写 ?v=58、包里的 index.html 已是 ?v=59，闸门照样打 ✓。
+    # 包内的 webapp/index.html 是唯一事实源，文档必须与它一致。
+    #
+    # 【判据为什么用「最大值」而不是按关键词跳过历史行】
+    # 上一版闸门栽在「按关键词跳过」上：两个数都写错时整条被静默跳过。
+    # 历史行提到的都是更旧的号，所以「全文出现过的最大资源号 == 实际资源号」
+    # 既不依赖任何关键词，又能同时抓住「忘了升」和「写超前了」两个方向。
+    idx_p = ROOT / "webapp" / "index.html"
+    vs = set(re.findall(r"\?v=(\d+)", idx_p.read_text(encoding="utf-8")))
+    if len(vs) != 1:
+        print(f"✗ webapp/index.html 资源号不唯一：{sorted(vs)}（必须整站同一个号）")
+        sys.exit(1)
+    v_actual = int(next(iter(vs)))
+    v_assert = {}
+    for rel in ("提交表单填写稿.md", "提交说明.md"):
+        p = ROOT / rel
+        if not p.exists():
+            continue
+        nums = [int(x) for x in re.findall(r"\?v=(\d+)", p.read_text(encoding="utf-8"))]
+        v_assert[rel] = len(nums)
+        if not nums:
+            stale.append(f"{rel}: 全文没写前端资源号（应写明当前 ?v={v_actual}）")
+        elif max(nums) != v_actual:
+            stale.append(f"{rel}: 最大资源号 ?v={max(nums)}，实际包内是 ?v={v_actual}")
+
     if stale:
         print(f"✗ 文档里的提交包口径与实际不符（实际 {len(names)} 文件 / {mib:.2f} MiB / {size:,} 字节）：")
         for s in stale:
@@ -209,9 +238,15 @@ def main():
             print("✗ 口径闸门空转：提交表单填写稿.md 存在，却没断言到「文件数/MiB」与「字节数」")
             print(f"   实际断言数 {per_file.get('提交表单填写稿.md', 0)}（应 ≥2）。检查正则是否又与文档写法脱节。")
             sys.exit(1)
-        print(f"✓ 提交包干净，可提交（口径已断言 {sum(per_file.values())} 处：{per_file}）")
+        # 提交说明.md 随包，评委看得到，此前它的断言数长期是 0——等于这份文档从没被校验过。
+        if per_file.get("提交说明.md", 0) + v_assert.get("提交说明.md", 0) < 1:
+            print("✗ 口径闸门空转：提交说明.md 随包却一条口径都没断言到")
+            sys.exit(1)
+        print(f"✓ 提交包干净，可提交（口径已断言 {sum(per_file.values())} 处：{per_file}；"
+              f"资源号 ?v={v_actual} 断言 {sum(v_assert.values())} 处：{v_assert}）")
     else:
-        print(f"✓ 提交包干净，可提交（表单未随包，口径断言 {sum(per_file.values())} 处，未校验表单）")
+        print(f"✓ 提交包干净，可提交（表单未随包，口径断言 {sum(per_file.values())} 处，未校验表单；"
+              f"资源号 ?v={v_actual} 断言 {sum(v_assert.values())} 处）")
 
 
 if __name__ == "__main__":

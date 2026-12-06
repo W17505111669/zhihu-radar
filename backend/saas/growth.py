@@ -219,11 +219,18 @@ def _score(opp: dict, ms: list, brands: list[str], has_db: bool) -> dict:
     total = _clamp_score(q_pts + d_pts + l_pts + o_pts + h_pts)
 
     intent = _intent(text)
-    reason = (f"问句命中「{'/'.join(q_hits[:3]) or '无'}」+{q_pts}，"
-              f"购前词「{'/'.join(d_hits[:3]) or '无'}」+{d_pts}，"
-              f"标题 {L} 字+{l_pts}，提纲 {len(outline)} 点+{o_pts}"
-              + (f"；库内同主题 {n} 条、加权热度 {w}+{h_pts}" if has_db else "；未接入智库，热度分计 0")
-              + f" → {total} 分")
+    # V25n：原来把「测量」和「得分」用 + 混排，帧内出现「命中「无」+4」「837.9+20 → 76 分」
+    # 这种照字面读自相矛盾的算式。每段一律「测量 → +N 分」，末尾单列合计。
+    # 命中词只印前 3 个但分值按全量算，超出时补印真实命中数，避免读者对不上账。
+    qmark = "（含问号 +4）" if ("？" in title or "?" in title) else ""
+    q_more = f"（共 {len(q_hits)} 个）" if len(q_hits) > 3 else ""
+    d_more = f"（共 {len(d_hits)} 个）" if len(d_hits) > 3 else ""
+    heat = (f"；库内同主题 {n} 条 · 加权热度 {w} → +{h_pts} 分（折算上限 20）"
+            if has_db else "；未接入智库，热度 +0 分")
+    reason = (f"问句命中「{'/'.join(q_hits[:3]) or '无'}」{q_more}{qmark} → +{q_pts} 分，"
+              f"购前词「{'/'.join(d_hits[:3]) or '无'}」{d_more} → +{d_pts} 分，"
+              f"标题 {L} 字 → +{l_pts} 分，提纲 {len(outline)} 点 → +{o_pts} 分"
+              + heat + f" ｜ 合计 {total} 分")
     return {"traffic_score": total, "intent": intent, "intent_badge": _INTENT_BADGE[intent], "reason": reason}
 
 

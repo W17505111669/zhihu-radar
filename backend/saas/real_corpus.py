@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import Mention, Monitor
-from .seed_corpus import SPACE_BY_KEY
+from .seed_corpus import SPACE_BY_KEY, mark_truncated as _mark_truncated
 
 _PATH = Path(__file__).with_name("real_corpus.json")
 _doc: dict | None = None
@@ -113,7 +113,7 @@ def seed_real(db: Session, org, now=None) -> dict:
                 published_at=_published(e), created_at=now,
                 sentiment=e.get("sentiment", "neutral"),
                 sentiment_score=float(e.get("sentiment_score") or 0),
-                risk_level=e.get("risk_level", "low"), risk_reason=e.get("risk_reason") or "",
+                risk_level=e.get("risk_level", "low"), risk_reason=_mark_truncated(e.get("risk_reason") or ""),
                 topics=e.get("topics") or [], is_competitor=bool(e.get("is_competitor")),
                 matched_brand=e.get("matched_brand") or sp.get("brand", ""),
                 authenticity=e.get("authenticity", "real_user"),

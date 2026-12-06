@@ -94,11 +94,11 @@ backend/saas/          分层后端
   seed_corpus.json   虚构兜底档案（默认不启用）：9 大产业空间 · 2790 条原创虚构讨论（8 空间各 300 + 热榜广场 390）· 100 虚构话题，url 一律留空、corpus- 前缀
                      V12 懒加载：demo-login 只落库默认大疆 **375 条真实语料**，其余 8 空间首次访问时幂等补种
 backend/zhihu_api.py   真实知乎开放平台数据层（搜索/热榜/问题分页回答/推荐/额度/知识库）
-tests/                pytest（**396 项**，串行全绿；耗时随机器负载浮动，不印定值。**项数以 `pytest tests --collect-only -q` 末行现算为准**。test_saas 115 + v24_real_demo 32 + test_quality 30 + v23_ui_async_guards 28 + v25_ui_completeness 24 + v24_submission_integrity 24 + v17_channel_integrity 19 + v20_judge_plan_budget 14 + v22_authenticity_rubric 13 + v18_deploy_scaling 13 + v19_provenance_honesty 12 + v21_ui_completeness 10 + v16_real_primary 9 + v14_provenance 9 + v14_deploy 8 + v13_real_data 8 + v15_judge_account 7 + v13_filters 6 + v13_evidence 6 + v22_llm_gate_coverage 5 + v13_real_corpus 4）
+tests/                pytest（**419 项**，串行全绿；耗时随机器负载浮动，不印定值。**项数以 `pytest tests --collect-only -q` 末行现算为准**。test_saas 115 + v24_real_demo 32 + test_quality 30 + v23_ui_async_guards 28 + v25_ui_completeness 29 + v25n_caliber 12 + v25n_fact_grounding 6 + v24_submission_integrity 24 + v17_channel_integrity 19 + v20_judge_plan_budget 14 + v22_authenticity_rubric 13 + v18_deploy_scaling 13 + v19_provenance_honesty 12 + v21_ui_completeness 10 + v16_real_primary 9 + v14_provenance 9 + v14_deploy 8 + v13_real_data 8 + v15_judge_account 7 + v13_filters 6 + v13_evidence 6 + v22_llm_gate_coverage 5 + v13_real_corpus 4）
 tests/test_saas.py     全站契约（115 项：认证/RBAC/多租户/配额/计费/全流程/邀请角色/报告归属/导出/热榜去重/影响力指数/真实性/机会雷达/红蓝二轮+真实管线/Webhook SSRF+端口路径/评委沙盒隔离/反幻觉加固/OAuth state/生产计费守卫/AI 接口配额/跨年分桶/智库规模质量+V11分层深度/热榜广场 API/九空间秒切/全域深采管线/危机聚类/Battlecard/VOC/KOL/RAG溯源/幽灵角标剔除/红蓝烈度+Round3+弹药包/HTML战报/机会长文/情报租户隔离/智库竞品子句覆盖/品牌别名与歧义排除/评论楼与画像合规/问题与答主下钻/跨产业维度契合/服务型品牌型号归属/**V12 跨空间总览/重端点体积闸门/懒加载足迹/详情带评论区**）
 tests/conftest.py      V12 用例隔离夹具：每个用例前清空全站与演示限流桶（TestClient 对端 IP 恒为 testclient，整套用例共用一个 60s 滑动窗口）
 scripts/eval_benchmark.py    可复现量化评测（影响力加权/反幻觉/红蓝二轮+并发/SSRF）
-scripts/check_param_regex.js V12 硬核参数正则保真度校验（node 直跑：抠真实上线正则 + 全语料 18,436 条逐枚核对：虚构兜底 11,388 + 真实语料 7,048）
+scripts/check_param_regex.js V12 硬核参数正则保真度校验（node 直跑：抠真实上线正则 + 全语料 18,586 条逐枚核对：虚构兜底 11,388 + 真实长文 7,048 + 热榜回答摘要 150）
 scripts/measure_v12.py       V12 体积/足迹实测（独立临时库；重端点 ≥120KB 时非零退出，可当 CI 闸门）
 scripts/sync_zhihu_corpus.py 官方接口全域真实语料同步（真实链接 + 入库统计 + 耗时报告）
 Dockerfile             部署镜像
@@ -227,7 +227,7 @@ V12 **不再新增任何离线虚构条目**，只做两件事：把已经存在
 一次返回 9 个空间的 `mention_count / comment_count / long_count / deep_count / negative_ratio / weighted_negative_ratio / high_risk_count / health_score`（0–100）
 与全域 `total_spaces / total_mentions / total_comments / total_long / total_deep / total_hot_topics`。
 已落库空间走 SQL 聚合（**只统计 `analyzed=True`**，与 `/dashboard`、简报、情报页同口径），未落库空间从内存智库现算，**两条路径同一口径**。
-首页据此渲染全域数字条 + 9 品牌健康度横评榜（健康分由低到高，最需干预在前；点行直接切空间）。实测 **3.6 KB / 3–19 ms**。
+首页据此渲染全域数字条 + 9 大产业空间口碑健康度横评榜（健康分由低到高，最需干预在前；点行直接切空间）。实测 **3.6 KB / 3–19 ms**。
 数字条按真实分档说话，不把全部条目都叫长文。V12 当时的文案是「2,790 条知乎讨论 · 1,055 条 ≥500 字长文 · 420 条 ≥1000 字深度长测」（虚构档案口径）；
 **换源后同一把尺算出的是「3,109 条知乎讨论 · 2,959 条 ≥500 字长文 · 2,800 条 ≥1000 字深度长测 · 4,089 条社区评论 · 30 大热门话题」**——
 文案不写死，一律由接口现算。

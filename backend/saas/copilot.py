@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..llm import LLMConfig, LLMError, chat_json
 from .models import Mention, Monitor, Organization
-from .services import influence_weight, _strip
+from .services import influence_weight, _strip, HIDDEN_CRISIS_GAP
 
 
 def _vt(n):
@@ -85,7 +85,8 @@ def _clip(t: str, n: int) -> str:
 
 
 def _pct(x: float) -> str:
-    return f"{round((x or 0) * 100)}%"
+    # 0.1pp 无损格式化；缺失印「—」不补 0。_tone 闸门吃的是比率本身，不受显示格式影响。
+    return "—" if x is None else f"{x * 100:.1f}%"
 
 
 def _topics(m: Mention) -> list[str]:
@@ -374,7 +375,7 @@ def _tone(nr: float, wnr: float, neg: int) -> str:
         return "命中样本未见负面，口碑平稳"
     if nr >= 0.6:
         return "负面已是命中样本的主流声量，属重大口碑风险"
-    if wnr > nr + 0.1:
+    if wnr > nr + HIDDEN_CRISIS_GAP:   # 全站唯一口径，简报侧共用同一常量
         return "高赞负面主导传播，属声量小、杀伤大的隐性危机"
     if nr >= 0.3:
         return "负面占比偏高，需重点跟进"

@@ -443,7 +443,7 @@ def _real_mention(org_id: int, monitor_id: int, space: dict, e: dict, eid: str, 
         published_at=_real_published(e), created_at=now,
         sentiment=e.get("sentiment", "neutral"),
         sentiment_score=float(e.get("sentiment_score") or 0),
-        risk_level=e.get("risk_level", "low"), risk_reason=e.get("risk_reason") or "",
+        risk_level=e.get("risk_level", "low"), risk_reason=mark_truncated(e.get("risk_reason") or ""),
         topics=e.get("topics") or [], is_competitor=bool(e.get("is_competitor")),
         matched_brand=e.get("matched_brand") or space["brand"],
         authenticity=e.get("authenticity", "real_user"),
@@ -483,7 +483,7 @@ def _mention(org_id: int, monitor_id: int, space: dict, e: dict, idx: int, now) 
         upvotes=int(e["upvotes"]), url=None,               # 合规：演示 url 一律留空
         published_at=ts, created_at=ts,
         sentiment=e["sentiment"], sentiment_score=float(e["sentiment_score"]),
-        risk_level=e["risk_level"], risk_reason=e.get("risk_reason", ""),
+        risk_level=e["risk_level"], risk_reason=mark_truncated(e.get("risk_reason", "")),
         topics=e.get("topics", []), is_competitor=bool(e.get("is_competitor", False)),
         matched_brand=space["brand"], authenticity=e.get("authenticity", "real_user"),
         event_key=e.get("event_key", "")[:64], analyzed=True,
@@ -516,7 +516,11 @@ def seed_space(db: Session, org: Organization, space: dict, now=None) -> dict:
     只在调用方事务内 add，不自行 commit —— 九空间一次性 add_all 单事务提交，保证秒级初始化。"""
     now = now or dt.datetime.now(dt.timezone.utc)
     mon = Monitor(org_id=org.id, name=space["monitor"], brand=space["brand"],
-                  keywords=space["keywords"], competitors=space["competitors"])
+                  keywords=space["keywords"], competitors=space["competitors"],
+                  # 与 real_corpus.py 同一口径：随包语料是**历史快照**，不是 ongoing 监控。
+                  # 漏置这一行会让前端把快照渲染成绿色「调度中·每 60 分钟自动运行」，
+                  # 同格却又写「从未运行」——评委读到的是「正在被监控」，与快照语义相反。
+                  is_active=False)
     db.add(mon); db.flush()
     entries = serve_entries(space["key"])
     ms = [_mention(org.id, mon.id, space, e, i, now) for i, e in enumerate(entries)]
@@ -530,20 +534,38 @@ def seed_space(db: Session, org: Organization, space: dict, now=None) -> dict:
                     message=f"[{m.risk_level}] {space['brand']}: {m.risk_reason or m.title[:60]}")
               for m in ms if m.risk_level in ("high", "critical") and not m.is_competitor]
     db.add_all(alerts)
-    top = sorted([m for m in ms if m.sentiment == "negative"], key=lambda m: -(m.upvotes or 0))
+    # V25n 口径修正：声量爆发原来把**竞品**负面算进品牌自己的条数。
+    # 同一张卡上「风险预警」显式排除竞品（上一行 not m.is_competitor），
+    # 「声量爆发」却全量计入，两行共用同一个品牌名前缀 → 把竞品事故记到自家账上。
+    # 修法不是删数字：本品牌口径收敛，竞品条数单列标注，总量守恒且口径写在屏幕上。
+    neg_all = [m for m in ms if m.sentiment == "negative"]
+    comp_neg = [m for m in neg_all if m.is_competitor]
+    top = sorted([m for m in neg_all if not m.is_competitor], key=lambda m: -(m.upvotes or 0))
+    comp_txt = f"；另有 {len(comp_neg)} 条竞品负面，未计入本品牌口径" if comp_neg else ""
+    # 热榜广场是跨品牌话题空间，语料没有品牌归属字段，冠以「全网热榜：N 条负面」
+    # 会被读成某个品牌的口碑事故。主语改成空间合计并写明归属缺失。
+    plaza = space["key"] == "hot_plaza"
+    subject = (f"{space['short']}（跨品牌话题合计 · 接口未返回品牌归属，无法区分本品/竞品）"
+               if plaza else space["brand"])
     if top:
         up_txt = top[0].upvotes if top[0].upvotes is not None else "未返回"
         ek = top[0].event_key
         if ek:
             cnt = sum(1 for m in top if m.event_key == ek)
-            msg = (f"[声量爆发·{src}] {space['brand']}：{ek} 事件 {cnt} 条高赞负面集中发酵，"
-                   f"最高赞同 {up_txt}")
+            msg = (f"[声量爆发·{src}] {subject}：{ek} 事件 {cnt} 条高赞负面集中发酵，"
+                   f"最高赞同 {up_txt}{comp_txt}")
         else:
             # 真实语料 event_key 全空（接口不提供事件标识）：**绝不能把「全部负面」说成一个事件**。
             # 旧口径 ev = event_key or "集中负面" 会把 N 条无关负面谎报成单一事件集中发酵。
-            msg = (f"[声量爆发·{src}] {space['brand']}：{len(top)} 条负面中最高赞同 {up_txt}"
-                   f"（接口未提供事件标识，本条未做事件聚类）")
+            msg = (f"[声量爆发·{src}] {subject}：{len(top)} 条负面中最高赞同 {up_txt}"
+                   f"（接口未提供事件标识，本条未做事件聚类）{comp_txt}")
         db.add(Alert(org_id=org.id, mention_id=top[0].id, kind="spike", severity="high", message=msg))
+    elif comp_neg:
+        # 本品牌 0 条负面、竞品有负面：整条告警不能静默消失（缺失≠0，也不等于没有）。
+        db.add(Alert(org_id=org.id, mention_id=comp_neg[0].id, kind="spike", severity="high",
+                     message=(f"[声量爆发·{src}] {subject}：本品牌 0 条负面；"
+                              f"{len(comp_neg)} 条负面全部来自竞品，未计入本品牌口径"
+                              f"（接口未提供事件标识，本条未做事件聚类）")))
     brief = corpus_report_brief(ms, space, src=("演示智库" if demo_n else "真实语料"), demo=bool(demo_n))
     notice = space_notice(space["key"], demo_n)
     brief["notice"] = notice
@@ -627,7 +649,8 @@ def corpus_report_brief(ms: list, space: dict, *, src: str = "演示智库", dem
     src / demo 必须由调用方按**实际落库来源**传入：写死「[演示智库]」会让全真实语料的简报
     标题写「真实语料」、正文首句却写「[演示智库]」，同一张卡自相矛盾，还会进 HTML 战报与导出。
     """
-    from .services import influence_weight
+    from .services import influence_weight, HIDDEN_CRISIS_GAP
+    from .intelligence import _clip_label
     n = len(ms)
     negs = [m for m in ms if m.sentiment == "negative"]
     w_total = sum(influence_weight(m.upvotes) for m in ms) or 1.0
@@ -640,30 +663,129 @@ def corpus_report_brief(ms: list, space: dict, *, src: str = "演示智库", dem
         if m.event_key:
             events.setdefault(m.event_key, []).append(m)
     hot_events = sorted(events.items(), key=lambda kv: -sum(influence_weight(x.upvotes) for x in kv[1]))[:3]
-    ev_txt = "、".join(f"{k}（{len(v)} 条）" for k, v in hot_events) or "无集中事件"
-    root_causes = [{"cause": (m.risk_reason or m.title)[:120], "quote": m.content, "mention_id": m.id}
+    ev_txt = "、".join(f"{k}（{len(v)} 条）" for k, v in hot_events)
+
+    # V25n：占位串不能当事件名嵌进句子。真实语料 event_key 恒空，
+    # 原来会印出「负面主要集中在 无集中事件。」——把「没有」说成一个叫「无集中事件」的事件。
+    if hot_events:
+        ev_sent = f"负面主要集中在 {ev_txt}。"
+    elif negs:
+        ev_sent = "负面提及未携带事件标注，未聚类出集中事件。"
+    else:
+        ev_sent = "本批语料未检出负面提及。"
+
+    # V25n：加权/声量差按全站唯一的 10pp 判据三分支如实报告。
+    # 原来 >0pp 就定性「高赞大 V 主导的隐性危机」，+0.6pp 的进位噪声也照样定性，
+    # 与副驾驶同一个量的 10pp 口径当场冲突。
+    gap = round(weighted - plain, 1)
+    if gap > HIDDEN_CRISIS_GAP * 100:
+        rel = f"加权高于声量 +{gap}pp，高赞大 V 主导的隐性危机"
+    elif gap > 0:
+        rel = f"加权略高于声量 +{gap}pp（未达 {HIDDEN_CRISIS_GAP * 100:.0f}pp 隐性危机判据）"
+    elif gap < 0:
+        rel = f"加权低于声量 {gap}pp，负面集中在低影响力讨论"
+    else:
+        rel = "声量与加权完全一致"
+
+    def _clip(t, width):
+        """截断必须显式标注。_clip_label 落在句读上时不加省略号，这里统一补，
+        让读者知道还有下文——完整原文本就随 quote 附带，不补写任何原文没有的字。"""
+        t = (t or "").strip()
+        c = _clip_label(t, width)
+        return c if c == t else c.rstrip("…") + "…"
+
+    root_causes = [{"cause": _clip(m.risk_reason or m.title, 120), "quote": m.content, "mention_id": m.id}
                    for m in top_neg[:3]]
     comp = space["competitors"]
-    matrix = [{"point": (m.topics[0] if m.topics else "口碑"), "us": (m.risk_reason or m.title)[:80],
+    matrix = [{"point": (m.topics[0] if m.topics else "口碑"), "us": _clip(m.risk_reason or m.title, 80),
                "them": f"{comp[i % len(comp)]} 在同议题下的对照口径"}
               for i, m in enumerate(top_neg[:3])] if comp else []
     lead = top_neg[0] if top_neg else None
+    ev_clause = f"确认问题集中在 {ev_txt}。" if hot_events else ""
     draft = (f"关于近期知乎上集中讨论的{space['brand']}相关问题，我们已逐条核对用户提供的实测记录与版本信息，"
-             f"确认问题集中在 {ev_txt}。本周内公布复现条件与修复时间表，并开放专项售后通道；"
+             f"{ev_clause}本周内公布复现条件与修复时间表，并开放专项售后通道；"
              f"进展将在官方账号逐条同步，不做无凭据承诺，也不把产品缺陷归因于用户操作。")
     return {
         "demo": demo,
         "source": "template",       # 正文是模板草稿，不是大模型输出；三个渲染点必须据此标注
         "overview": (f"[{src}] {space['name']}：共 {n} 条知乎讨论，声量负面占比 {plain}%，"
-                     f"影响力加权负面占比 {weighted}%"
-                     f"（{'加权高于声量，高赞大 V 主导的隐性危机' if weighted > plain else '声量与加权基本一致'}）。"
-                     f"负面主要集中在 {ev_txt}。"),
+                     f"影响力加权负面占比 {weighted}%（{rel}）。{ev_sent}"),
         "root_causes": root_causes,
         "grounding_rate": 1.0 if root_causes else None,
         "competitor_matrix": matrix,
         "pr_actions": [{"scene": f"{space['brand']} 高赞负面集中回应", "draft": draft}] if lead else [],
         "stats": {"total": n, "negative_ratio": round(plain / 100, 3), "weighted_negative_ratio": round(weighted / 100, 3)},
     }
+
+
+_SPIKE_RE = re.compile(
+    r"^(\[声量爆发·[^\]]+\] )(.+?)：(\d+) 条负面中最高赞同 (.+?)"
+    r"（接口未提供事件标识，本条未做事件聚类）$")
+
+
+def backfill_spike_caliber(db: Session) -> int:
+    """把**存量库**里旧口径的声量爆发告警改写成新口径，返回改写条数。
+
+    【为什么必须回填】seed_space 只在首次播种时跑；同一 sandbox / 固定评委账号
+    再次登录走的是纯 SELECT 复用路径，永远看不到新文案。只改播种代码等于
+    「新沙盒对、我们公布出去的测试账号错」——而那个账号正是评委最可能用的入口。
+
+    【只认自己生成的模板】正则精确匹配 seed_space 的无事件键分支，
+    不匹配的一律不动（真 hot_list 命中、有事件键的分支、用户自建告警都不碰）。
+    幂等：已带新口径标记的直接跳过。计数一律从该组织**自己的**提及重算，
+    不沿用消息里的旧数字，也不删任何告警行（status 等用户操作原样保留）。
+    """
+    rows = db.execute(select(Alert).where(Alert.kind == "spike")).scalars().all()
+    todo = {}
+    for a in rows:
+        msg = a.message or ""
+        if "未计入本品牌口径" in msg or "跨品牌话题合计" in msg:
+            continue
+        m = _SPIKE_RE.match(msg)
+        if m:
+            todo.setdefault(a.org_id, []).append((a, m))
+    changed = 0
+    for oid, pairs in todo.items():
+        ms = db.execute(select(Mention).where(Mention.org_id == oid)).scalars().all()
+        neg_all = [x for x in ms if x.sentiment == "negative"]
+        comp_neg = [x for x in neg_all if x.is_competitor]
+        top = sorted([x for x in neg_all if not x.is_competitor], key=lambda x: -(x.upvotes or 0))
+        mon = db.execute(select(Monitor).where(Monitor.org_id == oid)).scalars().first()
+        plaza = bool(mon and mon.brand == "全网热榜")
+        comp_txt = f"；另有 {len(comp_neg)} 条竞品负面，未计入本品牌口径" if comp_neg else ""
+        for a, m in pairs:
+            prefix, subject = m.group(1), m.group(2)
+            if plaza:
+                subject = "热榜广场（跨品牌话题合计 · 接口未返回品牌归属，无法区分本品/竞品）"
+            if top:
+                up_txt = top[0].upvotes if top[0].upvotes is not None else "未返回"
+                a.message = (f"{prefix}{subject}：{len(top)} 条负面中最高赞同 {up_txt}"
+                             f"（接口未提供事件标识，本条未做事件聚类）{comp_txt}")
+            else:
+                a.message = (f"{prefix}{subject}：本品牌 0 条负面；"
+                             f"{len(comp_neg)} 条负面全部来自竞品，未计入本品牌口径"
+                             f"（接口未提供事件标识，本条未做事件聚类）")
+            changed += 1
+    if changed:
+        db.commit()
+    return changed
+
+
+def mark_truncated(s: str) -> str:
+    """随包语料里有些 risk_reason 在**分析检查点里就已断尾**（例：「…遥控器设计（称」）。
+
+    装载 / 拼接 / 渲染全链路都没有切片——断的是数据本身。铁律是不补写内容，
+    那就只能显式标注截断，否则界面上是一句读不通的半话，读者以为产品渲染坏了。
+    判据保守：只认**可证**的结构不完整（成对符号缺右半边），不靠「末尾没句号」猜，
+    避免把本来就完整的短句误标成截断。
+    """
+    s = s or ""
+    if not s:
+        return s
+    for left, right in (("（", "）"), ("(", ")"), ("「", "」"), ("《", "》"), ("【", "】")):
+        if s.count(left) > s.count(right):
+            return s + "……（语料在此截断，完整表述见原帖）"
+    return s
 
 
 def existing_space_monitor(db: Session, org: Organization, space: dict):

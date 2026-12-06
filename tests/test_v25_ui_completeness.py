@@ -255,3 +255,85 @@ def test_every_mention_detail_entry_is_guarded():
     assert "mentionDetail(m, C); return;" not in INTEL, "intel 证据卡仍裸调 mentionDetail"
     assert "openMention" in INTEL.split("\n")[3], "intel 没从 RadarUI 取 openMention"
     assert "openMention" in PAGES.split("window.RadarUI = {")[1][:400], "统一入口没导出，intel 取不到"
+def test_demo_space_monitors_are_snapshot_inactive(c):
+    """演示空间的随包语料同样是**历史快照**，监控必须与真实语料路径同口径 inactive。
+
+    V25 帧审计坐实：seed_space 建 Monitor 时漏传 is_active，落到 models 的 default=True，
+    前端把「从未运行」的快照渲染成绿色「调度中 · 每 60 分钟自动运行」——
+    与 real_corpus.py 已修好的那条路径相反，也与 pages.js 自己的注释相反。
+    旧闸门 test_real_monitors_are_snapshot_inactive 只守真实入口，演示入口整条漏网。
+    """
+    r = c.post("/api/v1/auth/demo-login?sandbox=d00d00d00d01")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    H = {"Authorization": f"Bearer {j['token']}", "X-Org-Id": str(j["org_id"])}
+    mons = c.get("/api/v1/monitors", headers=H).json()
+    rows = mons if isinstance(mons, list) else mons.get("items", [])
+    assert len(rows) >= 1, "演示组织必须至少有随包监控，否则本用例是空转"
+    assert all(m.get("is_active") is False for m in rows),         "演示快照监控被建成 active：前端会显示「调度中」，与同格「从未运行」自相矛盾"
+
+
+def test_health_board_title_says_space_not_brand():
+    """健康度榜里混有非品牌空间，标题不许说「品牌」。
+
+    帧审计坐实：榜内有「热榜广场」（brand=全网热榜、competitors 为空），
+    标题却写「9 大品牌」。数字与旁白都没错，错的是同一张卡上混用两种口径。
+    先断言「确实存在非品牌空间」，否则这条闸门前提出题、恒真空转。
+    """
+    from backend.saas import seed_corpus as SC
+    assert [s for s in SC.SPACES if not s["competitors"]],         "前提不成立：若全部空间都是品牌，本用例就没有意义"
+    body = _fn(PAGES, "function ovBoard(d, C)")
+    assert "大产业空间口碑健康度横向对比榜" in body, "榜标题没改成产业空间口径"
+    assert "大品牌" not in body, "榜标题仍把非品牌空间算作品牌"
+    # 同一个函数里还有展开按钮。第一版只查「大品牌」，按钮写的是「个品牌」——
+    # 没有「大」字，闸门照不到，修了标题按钮还漏着。对抗审计坐实为假闸门。
+    assert "ov-toggle" in body, "前提不成立：展开按钮不在 ovBoard 里，本条守不住它"
+    assert "个产业空间" in body and "个品牌" not in body,         "展开按钮仍把非品牌空间算作品牌"
+    # 页头副标题对每个空间都渲染，包括没有品牌标的的热榜广场
+    assert "本空间舆情总览" in PAGES and '"品牌舆情总览"' not in PAGES,         "作战总览副标题对非品牌空间仍写「品牌舆情总览」"
+
+
+def test_event_status_labels_are_same_across_app_and_export():
+    """同一个 monitoring 键，App 情报中心与导出战报必须印同一个词。
+
+    审计坐实：briefing._STATUS 写「监测中」，intelligence._EVENT_STATUSES 与
+    intel.js STATUS_LABEL 写「待处置」。随包语料是历史快照、聚类事件从无人工流转，
+    status 一律回落 monitoring，于是导出的 HTML 战报页眉写「历史快照」、
+    正文每行却挂「监测中」——同一份文档自相矛盾。这是 is_active 之外
+    另一个表达「活跃」的字段，两条 is_active 修复完全覆盖不到它。
+    """
+    from backend.saas import briefing as B, intelligence as I
+    assert B._STATUS == I._EVENT_STATUSES,         f"导出战报与情报中心状态文案不同源：{B._STATUS} vs {I._EVENT_STATUSES}"
+    intel = (ROOT / "webapp/intel.js").read_text(encoding="utf-8")
+    for k, v in I._EVENT_STATUSES.items():
+        assert f'{k}: "{v}"' in intel, f"intel.js 的 {k} 标签与后端不一致"
+    # 兜底徽标（无人工流转记录时走这条）也必须同源，不能只在字典里改
+    assert f'st-monitoring">{I._EVENT_STATUSES["monitoring"]}<' in         (ROOT / "backend/saas/briefing.py").read_text(encoding="utf-8"),         "兜底徽标文案没跟着字典改"
+def test_last_run_bar_formats_local_time_not_utc_slice():
+    """「上一轮结果」必须按本地时区显示，不能直接切 toISOString() 的串。
+
+    帧审计坐实：写入端存的是 toISOString()（UTC），显示端 slice(5,16) 直接切，
+    本地 12-07 00:26 被印成「12-06 16:26」——把三分钟前的实时结果标成昨天下午的旧结果，
+    与同一行「本次会话内缓存」自相矛盾。dive 与 opp 共用 restoredBar，一处错两镜错。
+    """
+    body = _fn(PAGES, "function restoredBar(at, onClear)")
+    assert "new Date(at)" in body, "没有把时间串解析成 Date，仍在切字符串"
+    assert "getHours()" in body and "getMonth()" in body, "没用本地时区取字段"
+    assert ".slice(5, 16)" not in body, "仍在直接切 ISO 串（那是 UTC）"
+
+
+def test_spike_alert_label_distinguishes_snapshot_volume_from_real_hotlist():
+    """kind=spike 被两条语义不同的路径共用，标签必须按来源分派。
+
+    services 的真 hot_list 命中与 seed_corpus 对历史快照做的声量统计都写 kind="spike"。
+    一律印「热榜破圈」等于谎称一条 2020 年的快照回答此刻上了知乎热榜——
+    与 monitors 页刚修过的「快照渲染成实时」是同一类错，在告警页的残留。
+    """
+    assert '[声量爆发' in PAGES, "没有按正文前缀识别快照声量统计"
+    assert "声量爆发 · 历史快照" in PAGES, "快照声量统计没有自己的标签"
+    assert "🔥 热榜破圈" in PAGES, "真热榜命中的标签被误删"
+    # 反空转：分派必须发生在渲染 spike 的那一行，而不是文件里随便某处出现这些字
+    line = next((l for l in PAGES.splitlines()
+                 if 'a.kind === "spike"' in l and "mention-author" in l), None)
+    assert line, "没定位到告警标签渲染行"
+    assert "spikeLabel" in line, "渲染行仍在用固定字符串，分派没接上"

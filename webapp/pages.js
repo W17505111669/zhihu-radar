@@ -5,6 +5,18 @@
   const sentiLabel = { positive: "正面", negative: "负面", neutral: "中性" };
   const riskLabel = { low: "低", medium: "中", high: "高", critical: "严重" };
   const badge = (cls, txt) => E("span", "badge " + cls, txt);
+  // 比率只在后端 round(x,3) 进位一次。显示层再 Math.round(v*100) 会把 11.5% 与 12.1%
+  // 双双塌成 12%，同卡两个「12%」与正文自相矛盾。Math.round(v*1000)/10 是精确移位。
+  // 缺失印「—」，绝不 ||0 把「没量到」说成 0%。
+  const pct1 = v => (v == null ? "—" : (Math.round(v * 1000) / 10) + "%");
+  // 本地时区格式化。绝不切 toISOString() 的串——那是 UTC，会把三分钟前的结果
+  // 印成昨天下午的历史快照。解析不出来就返回空串，由调用方显式降级。
+  const localStamp = (at, withTime) => {
+    const d = new Date(at); if (!at || isNaN(d.getTime())) return "";
+    const p = x => String(x).padStart(2, "0");
+    const day = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    return withTime ? day + " " + p(d.getHours()) + ":" + p(d.getMinutes()) : day;
+  };
   // 溯源徽标必须**三态**：true=离线虚构 / false=真实采集 / undefined=不渲染。
   // 二态（!is_demo 就当真实）会制造反向误标 —— 情报抽屉/热榜观点/证据行经过多层白名单投影，
   // 缺键的对象会被当成「真实采集」，那比不标注更糟。缺键时宁可不标，也不能替它断言来源。
@@ -133,7 +145,13 @@
   function restoredBar(at, onClear) {
     const bar = E("div", "sub");
     bar.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px";
-    const when = String(at || "").slice(5, 16).replace("T", " ");
+    // 必须按**本地时区**格式化。原写法直接切 toISOString() 的串，那是 UTC：
+    // 本地 12-07 00:26 会显示成「12-06 16:26」，把三分钟前的实时结果标成昨天下午的旧结果，
+    // 与同一行「本次会话内缓存」自相矛盾。dive 与 opp 共用本函数，一处修好两处。
+    const d = new Date(at);
+    const p2 = n => String(n).padStart(2, "0");
+    const when = isNaN(d.getTime()) ? "时间未知"
+      : p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
     bar.append(E("span", null, "↩ 上一轮结果（" + when + "）· 本次会话内缓存，重新运行会覆盖"));
     const x = E("button", "btn sec sm", "清除"); x.onclick = onClear; bar.append(x);
     return bar;
@@ -895,7 +913,7 @@
     const rb = r.risk_before, ra = r.risk_after, drop = Math.max(0, rb - ra);
     const bar = E("div", "rt-compare");
     const left = E("div", "rt-score"); left.append(E("div", "rt-num red", rb + "%"), E("div", "rt-cap", "Round 1 · 红队综合翻车风险"));
-    const mid = E("div", "rt-arrow"); mid.append(E("div", "rt-drop", "真实降幅 −" + drop + "%"));
+    const mid = E("div", "rt-arrow"); mid.append(E("div", "rt-drop", "真实降幅 −" + drop + "pp"));
     const track = E("div", "rt-track"); const fill = E("i", "rt-fill"); track.append(fill); mid.append(track);
     const right = E("div", "rt-score"); right.append(E("div", "rt-num green", ra + "%"), E("div", "rt-cap", "Round 2 · 红队真实复测"));
     bar.append(left, mid, right); host.append(bar);
@@ -922,8 +940,27 @@
     });
     // 右栏：事实核验 + 蓝队终版 Diff
     const c3 = E("div", "card rt-col"); c3.append(E("div", "card-h", "③ 事实核验 + 蓝队抗喷终版"));
-    (r.fact_check || []).forEach(f => { const fc = E("div", "fact"); const v = f.verdict || ""; const cls = /缺陷/.test(v) ? "r-high" : (/误用|不实/.test(v) ? "r-medium" : "r-low"); const fh = E("div", "fact-h"); fh.append(badge(cls, v), E("span", "fact-issue", f.issue || "")); fc.append(fh); if (f.action) fc.append(E("div", "tip-sub", "→ " + f.action)); if (f.basis) fc.append(E("div", "tip-sub", f.basis)); c3.append(fc); });
+    (r.fact_check || []).forEach(f => {
+      const fc = E("div", "fact"); const v = f.verdict || "";
+      const cls = /缺陷/.test(v) ? "r-high" : (/误用|不实/.test(v) ? "r-medium" : "r-low");
+      const fh = E("div", "fact-h");
+      fh.append(badge(cls, v), E("span", "fact-issue", f.issue || ""));
+      // V25n 接地闸门：后端逐字校验判定理由是否出自事实卡。接不上地的必须显式标注——
+      // 事实卡缺席时模型照样输出确定语气，不标就等于把模型推断当成已核验事实。
+      if (f.grounded === false) fh.append(badge("r-medium", "⚠ 无事实卡依据"));
+      else if (f.grounded === true) fh.append(badge("r-low", "✓ 事实卡原文可核"));
+      fc.append(fh);
+      if (f.action) fc.append(E("div", "tip-sub", "→ " + f.action));
+      if (f.basis) fc.append(E("div", "tip-sub", f.basis));
+      if (f.ground_note) fc.append(E("div", "tip-sub" + (f.grounded === false ? " ov-warn" : ""), f.ground_note));
+      c3.append(fc);
+    });
     const rw = E("div", "rt-rewrite"); rw.append(markPhrases(r.rewrite || "", r.added_commitments, "added")); c3.append(rw);
+    // 承诺 ≠ 事实：终版里的推送日期/批次/理赔是蓝队新提的对外承诺，不是事实卡里已核验的事实。
+    if (r.added_commitments && r.added_commitments.length)
+      c3.append(E("div", "tip-sub", "高亮部分是蓝队新增的对外承诺，不是事实卡里已核验的事实。"));
+    if (r.commitments_dropped > 0)
+      c3.append(E("div", "tip-sub ov-warn", "已剔除 " + r.commitments_dropped + " 条未逐字写进终版的承诺"));
     if (r.removed_phrases && r.removed_phrases.length) { const rm = E("div", "rt-removed"); rm.append(E("div", "tip-sub", "🗑 已删除的雷区套话：")); r.removed_phrases.forEach(p => rm.append(E("div", "removed-phrase", p))); c3.append(rm); }
     const copy = E("button", "btn sm", "📋 复制终版声明"); copy.style.marginTop = "10px";
     copy.onclick = async () => {
@@ -1282,7 +1319,9 @@
   };
   function head(title, sub, actions) { const h = E("div", "page-head"); h.append(E("h1", null, title)); if (sub) h.append(E("span", "sub", sub)); if (actions) { const a = E("div", "actions"); actions.forEach(x => a.append(x)); h.append(a); } return h; }
 
-  // ---------- V12 任务 2：全域数字条 + 9 大品牌口碑健康度横评榜 ----------
+  // ---------- V12 任务 2：全域数字条 + 9 大产业空间口碑健康度横评榜 ----------
+  // 口径：榜里既有品牌空间也有非品牌空间（热榜广场 brand=全网热榜、competitors 为空），
+  // 所以标题说「产业空间」不说「品牌」——同一张卡上混用两种口径会让评委误读。
   // 数字全部来自 GET /orgs/overview 的真实返回，一个都不写死。
   // 该端点不依赖 current_org、也不触发懒加载，所以这里可以在首屏放心并发拉取。
   const ovPct = v => Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 100)));
@@ -1354,7 +1393,7 @@
     const all = (d.spaces || []).slice().sort((a, b) => (Number(a.health_score) || 0) - (Number(b.health_score) || 0));
     const card = E("div", "card ov-board");
     const hd = E("div", "card-h");
-    hd.append(E("span", null, "🏆 " + all.length + " 大品牌口碑健康度横向对比榜"));
+    hd.append(E("span", null, "🏆 " + all.length + " 大产业空间口碑健康度横向对比榜"));
     hd.append(E("span", "r", "健康分由低到高 · 最需干预在前"));
     card.append(hd);
     const list = E("div", "ov-list"); card.append(list);
@@ -1367,8 +1406,8 @@
     paint();
     if (all.length > HEAD) {
       const bar = E("div", "rp-more");
-      const b = E("button", "btn sec sm ov-toggle", "▾ 展开全部 " + all.length + " 个品牌"); b.type = "button";
-      b.onclick = () => { open = !open; paint(); b.textContent = (open ? "▴ 收起" : "▾ 展开") + "全部 " + all.length + " 个品牌"; };
+      const b = E("button", "btn sec sm ov-toggle", "▾ 展开全部 " + all.length + " 个产业空间"); b.type = "button";
+      b.onclick = () => { open = !open; paint(); b.textContent = (open ? "▴ 收起" : "▾ 展开") + "全部 " + all.length + " 个产业空间"; };
       bar.append(b, E("span", "rp-hint", "点任意一行可直接切到该空间"));
       card.append(bar);
     }
@@ -1395,12 +1434,12 @@
       host.innerHTML = "";
       const radar = E("button", "btn sec", "🔥 热榜雷达"); lockBtn(radar, canEdit(C), C); radar.onclick = async () => { radar.disabled = true; radar.textContent = "扫描中…"; try { const r = await C.post("/hot-radar"); C.toast(`扫描 ${r.scanned}，命中 ${r.hits} 条`, "ok"); App.refreshBadges(); C.refresh(); } catch (e) { if (/ZHIHU_ACCESS_SECRET|配置/.test(e.message)) { try { const r = await C.post("/hot-radar?demo=true"); C.toast("未配置知乎源，载入演示热榜告警 " + r.hits, "ok"); App.refreshBadges(); C.refresh(); } catch (e2) { C.toast(e2.message, "err"); } } else C.toast(e.message, "err"); } radar.disabled = false; radar.textContent = "🔥 热榜雷达"; };
       const opp = E("button", "btn sec", "💡 机会雷达"); opp.onclick = () => C.navigate("opportunity");
-      host.append(head("作战总览", "品牌舆情总览", [radar, opp]));
+      host.append(head("作战总览", "本空间舆情总览", [radar, opp]));
       // 全域横评占位在首屏最上方，异步填充：不 await，跨空间总榜慢/失败都不拖累本租户仪表盘
       const ovHost = E("div", "ov-host"); host.append(ovHost);
       loadOverview(ovHost, C, gen);
       const stats = E("div", "grid g4"); const mk = (v, l, cls) => { const s = E("div", "stat"); s.append(E("div", "v " + (cls || ""), String(v)), E("div", "l", l)); return s; };
-      stats.append(mk(d.total_mentions || 0, "总提及"), mk(Math.round((d.negative_ratio || 0) * 100) + "%", "声量负面占比", "neg"), mk(Math.round((d.weighted_negative_ratio || 0) * 100) + "%", "影响力加权负面", "crit"), mk(d.open_alerts || 0, "待处理告警", d.open_alerts ? "crit" : "")); host.append(stats);
+      stats.append(mk(d.total_mentions || 0, "总提及"), mk(pct1(d.negative_ratio), "声量负面占比", "neg"), mk(pct1(d.weighted_negative_ratio), "影响力加权负面", "crit"), mk(d.open_alerts || 0, "待处理告警", d.open_alerts ? "crit" : "")); host.append(stats);
       const note = E("div", "sub"); note.style.margin = "8px 0 0"; note.textContent = "影响力加权按 log₂(赞同+2) 计权——高赞大 V 的负面远比水贴致命；声量小但加权高 = 隐性危机。"; host.append(note);
       const row = E("div", "grid g2"); row.style.marginTop = "18px";
       const tc = E("div", "card");
@@ -2035,18 +2074,40 @@
       const gen = C.state._gen, LIMIT = 200;
       const d0 = await C.get("/alerts?limit=" + LIMIT + "&offset=0");
       if (C.state._gen !== gen) return;   // 期间切页/切租户 → 丢弃旧租户响应
-      host.innerHTML = ""; host.append(head("告警", "风险预警 + 热榜破圈"));
+      host.innerHTML = ""; host.append(head("告警", "风险预警 + 声量爆发 + 热榜破圈"));
       const editable = canEdit(C);
       const card = E("div", "card"), hd = E("div", "card-h"), list = E("div"), foot = E("div", "more-bar");
       card.append(hd, list, foot); host.append(card);
+      host.append(E("div", "sub", "口径：风险预警＝本品牌 high/critical 提及（不含竞品）；"
+        + "声量爆发＝本品牌负面条数，竞品负面单列标注、未计入本品牌口径；热榜破圈＝实时热榜命中。"));
       let shown = 0, total = 0, seq = 0, busy = false;
       const stTxt = s => s === "open" ? "待处理" : s === "ack" ? "已确认" : "已解决";
 
       function alertRow(a) {
         const row = E("div", "mention"), h = E("div", "mention-h");
         const st = E("span", "mention-up", stTxt(a.status));
-        h.append(riskBadge(a.severity), E("span", "mention-author", a.kind === "spike" ? "🔥 热榜破圈" : a.kind === "risk" ? "风险预警" : a.kind), st);
-        row.append(h, E("div", "mention-text", a.message));
+        // kind="spike" 被两条语义完全不同的路径共用：services 的真·hot_list 命中，
+        // 与 seed_corpus 对随包历史快照做的声量统计。一律印「热榜破圈」等于谎称
+        // 一条 2020 年的快照回答此刻上了知乎热榜。按正文前缀分派，只有真命中才叫破圈。
+        const spikeLabel = String(a.message || "").startsWith("[声量爆发")
+          ? "📈 声量爆发 · 历史快照" : "🔥 热榜破圈";
+        h.append(riskBadge(a.severity), E("span", "mention-author", a.kind === "spike" ? spikeLabel : a.kind === "risk" ? "风险预警" : a.kind), st);
+        // 后端 message 里带着英文枚举前缀 [high]，与左侧「高」徽标重复且中文正文夹英文。
+        // 在渲染期剥，连已落库的旧告警行一起洗干净（后端改拼接洗不到存量行）。
+        const msg = String(a.message || "").replace(/^\[(low|medium|high|critical)\]\s*/, "");
+        row.append(h, E("div", "mention-text", msg));
+        // 事件时间 ≠ 告警生成时间。没有真实发布时间就显式标注，绝不补造。
+        const meta = E("div", "sub");
+        const pub = localStamp(a.published_at, false);
+        if (pub) meta.append(document.createTextNode("原帖发布 " + pub));
+        else {
+          const sb = srcBadge(a); if (sb) { meta.append(sb); meta.append(document.createTextNode(" ")); }
+          meta.append(document.createTextNode(a.is_demo ? "离线演示 · 发布时间不适用"
+                                                        : "历史快照 · 原帖发布时间未返回"));
+        }
+        const gen = localStamp(a.created_at, true);
+        if (gen) meta.append(document.createTextNode(" ｜ 告警生成 " + gen));
+        row.append(meta);
         if (a.status !== "resolved") {
           const f = E("div", "mention-foot");
           const ack = E("button", "btn sm sec", "确认"), res = E("button", "btn sm", "解决");
@@ -2110,14 +2171,25 @@
   // ---------- 问题深挖（question_answers + AI 阵营） ----------
   Pages.dive = {
     async render(host, C) {
-      host.innerHTML = ""; host.append(head("阵营深挖", "拉取知乎问题下高赞回答，AI 提炼正反阵营 / KOL / 情绪拐点"));
+      host.innerHTML = ""; host.append(head("阵营深挖", "拉取知乎问题下的真实回答，AI 提炼正反阵营 / KOL / 情绪拐点"));
       const card = E("div", "card"); const url = E("input", "inp"); url.placeholder = "https://www.zhihu.com/question/123456789";
       const row = E("div"); row.style.cssText = "display:flex;gap:10px;margin-top:12px"; const btn = E("button", "btn", "深挖该问题"); const demoBtn = E("button", "btn sec", "载入演示深挖"); row.append(btn, demoBtn);
       const out = E("div"); out.style.marginTop = "16px";
       function renderInsight(r) {
         const ins = r.insight; out.innerHTML = "";
-        const top = E("div"); top.style.cssText = "display:flex;align-items:center;gap:12px;margin-bottom:12px"; top.append(E("span", "sub", (r.demo ? "演示数据 · " : "") + `分析 ${r.answer_count} 条回答`));
-        if (ins.grounding_rate != null) top.append(E("span", "badge r-low", "🛡 原文接地率 " + Math.round(ins.grounding_rate * 100) + "%"));
+        // 接口给的是 ~200 字摘要而非全文时必须标出来：后端已算 summary_only，
+        // 从前前端整块不读，屏幕上写「分析 13 条回答」，观众以为是 13 篇全文。
+        const unit = r.summary_only ? "条回答摘要（接口未给全文）" : "条回答";
+        const top = E("div"); top.style.cssText = "display:flex;align-items:center;gap:12px;margin-bottom:12px"; top.append(E("span", "sub", (r.demo ? "演示数据 · " : "") + `分析 ${r.answer_count} ${unit}`));
+        // 接地率越高越好，复用 polBadge 已有的 0.7/0.4 两档反向映射，不新造阈值数字。
+        // 原来固定绿标：40% 接地率也印「低风险」绿，是误导。
+        // 用裸 badge 不用 riskBadge——后者挂「大模型自动判定」悬浮说明，
+        // 而接地率是代码逐字校验算出来的，挂模型 tip 会造成假的来源标注。
+        if (ins.grounding_rate != null) {
+          const g = ins.grounding_rate;
+          const gc = g >= 0.7 ? "r-low" : (g >= 0.4 ? "r-medium" : "r-high");
+          top.append(badge(gc, "🛡 原文接地率 " + pct1(g)));
+        }
         out.append(top);
         // 金句原文卡片：按归一化（去空白）+ 包含关系去重，优先保留带作者/更完整的原文
         const quoteCards = [];
@@ -2151,7 +2223,7 @@
         if (!demo && !url.value.trim()) return C.toast("请输入问题链接", "err");
         const my = ++runSeq, pg = C.state._gen;
         const alive = () => my === runSeq && C.state._gen === pg;
-        inFlight++; btn.disabled = true; demoBtn.disabled = true; out.innerHTML = ""; out.append(E("div", "spinner"), E("div", "sub", demo ? "载入演示深挖中…" : "正在深挖该问题的真实高赞回答并归纳阵营（真实大模型，约 20–40 秒）…"));
+        inFlight++; btn.disabled = true; demoBtn.disabled = true; out.innerHTML = ""; out.append(E("div", "spinner"), E("div", "sub", demo ? "载入演示深挖中…" : "正在深挖该问题的真实回答并归纳阵营（真实大模型，约 20–40 秒）…"));
         try {
           try {
             const r = await C.post("/deep-dive", demo ? { demo: true } : { question_url: url.value.trim() });
@@ -2253,7 +2325,14 @@
         };
         hh.append(html); card.append(hh);
         card.append(sentiBar(s.sentiment));
-        const idx = E("div", "sub"); idx.style.margin = "10px 0"; idx.innerHTML = `声量负面 <b>${Math.round((s.negative_ratio||0)*100)}%</b> · 影响力加权负面 <b style="color:var(--neg)">${Math.round((s.weighted_negative_ratio||0)*100)}%</b>` + (s.brief && s.brief.grounding_rate != null ? ` · 原文接地率 <b>${Math.round(s.brief.grounding_rate*100)}%</b>` : ""); card.append(idx);
+        const idx = E("div", "sub"); idx.style.margin = "10px 0";
+        idx.append(document.createTextNode("声量负面 "), E("b", null, pct1(s.negative_ratio)),
+                   document.createTextNode(" · 影响力加权负面 "));
+        const wb = E("b", null, pct1(s.weighted_negative_ratio)); wb.style.color = "var(--neg)";
+        idx.append(wb);
+        if (s.brief && s.brief.grounding_rate != null)
+          idx.append(document.createTextNode(" · 原文接地率 "), E("b", null, pct1(s.brief.grounding_rate)));
+        card.append(idx);
         if (s.authenticity) { const au = s.authenticity; const at = E("div", "mention-foot"); [["real_user","真实用户"],["suspected_ad","疑似软广"],["suspected_troll","疑似水军"],["sarcasm","反串"]].forEach(([k,l])=>{ if(au[k]){ const sp=E("span","topic", l+" "+au[k]); bindTip(sp,()=>AGG_TIP); at.append(sp); } }); card.append(at); }
         const b = s.brief;
         if (b) {
@@ -2317,7 +2396,11 @@
         const card = E("div", "plan" + (key === b.plan ? " current" : "")); if (key === b.plan) card.append(E("span", "tag", "当前"));
         card.append(E("h3", null, names[key]), E("div", "price", "¥" + p.price_monthly)); card.lastChild.append(E("small", null, " /月"));
         const ul = E("ul"); [`${p.seats} 席位`, `${p.monitors} 个监控`, `${p.mentions_per_month} 条/月分析`].forEach(t => ul.append(E("li", null, "✓ " + t))); card.append(ul);
-        const btn = E("button", "btn block", key === b.plan ? "当前套餐" : "升级到此套餐"); btn.disabled = key === b.plan;
+        // 免费档按钮不能写「升级」：从专业版点它是降级。按目标档位与当前档位比大小取词。
+        const ORDER = { free: 0, pro: 1, enterprise: 2 };
+        const verb = key === b.plan ? "当前套餐"
+          : (ORDER[key] ?? 0) > (ORDER[b.plan] ?? 0) ? "升级到此套餐" : "降级到此套餐";
+        const btn = E("button", "btn block", verb); btn.disabled = key === b.plan;
         if (key !== b.plan) lockBtn(btn, canOwn(C), C, "只有组织所有者（owner）可变更订阅套餐");
         btn.onclick = () => {
           const w = E("div"); w.append(E("h3", null, "升级 · " + names[key])); const sum = E("div"); sum.style.cssText = "display:flex;justify-content:space-between;font-size:15px;font-weight:700;margin-bottom:16px"; sum.append(E("span", null, names[key] + " · 月付"), E("span", null, "¥" + p.price_monthly)); w.append(sum);

@@ -26,7 +26,8 @@
     if (t == null) return miss ? "—（" + miss + " 条未返回）" : "—";
     return num(t) + (miss ? "（另 " + miss + " 条未返回）" : "");
   };
-  const pct = v => (v == null ? "—" : Math.round(v * 100) + "%");
+  // 0.1pp 无损：后端已 round(x,3)，这里再进到整数会把 11.5/12.1 塌成同一个 12%
+  const pct = v => (v == null ? "—" : (Math.round(v * 1000) / 10) + "%");
   const f1 = v => (v == null ? "—" : Number(v).toFixed(1));
   const scoreTxt = v => (v == null ? "无数据" : Math.round(v) + " 分");
   const clip = (t, n) => { const s = String(t == null ? "" : t).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };

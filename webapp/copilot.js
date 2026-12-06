@@ -30,9 +30,9 @@
 
   // ---------- 高管高频一键追问 ----------
   const CHIP_TEXTS = [
-    "总结本周最致命的 3 个产品缺陷并附原帖",
+    "总结最致命的 3 个产品缺陷并附原帖",
     "对比竞品我们输在哪些维度",
-    "列出最需优先沟通的 5 位知乎大 V",
+    "列出最需优先沟通的 3 位知乎大 V",
     "给售后总监出一份投诉问责清单",
   ];
 
@@ -107,8 +107,9 @@
     const parts = [];
     if (s.total != null) parts.push("全库 " + s.total + " 条");
     if (hits != null) parts.push("取证 " + hits + " 条");
-    if (s.negative_ratio != null) parts.push("声量负面 " + Math.round(s.negative_ratio * 100) + "%");
-    if (s.weighted_negative_ratio != null) parts.push("加权负面 " + Math.round(s.weighted_negative_ratio * 100) + "%");
+    const p1 = v => (Math.round(v * 1000) / 10) + "%";   // 0.1pp 无损，不二次进位
+    if (s.negative_ratio != null) parts.push("声量负面 " + p1(s.negative_ratio));
+    if (s.weighted_negative_ratio != null) parts.push("加权负面 " + p1(s.weighted_negative_ratio));
     return parts.length ? "📊 " + parts.join(" · ") : "";
   }
 

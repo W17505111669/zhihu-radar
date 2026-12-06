@@ -131,6 +131,18 @@ def init_db():
                 conn.exec_driver_sql("ALTER TABLE organizations ADD COLUMN webhook_url VARCHAR(500)")
         _relax_not_null(("hot_topics", ("heat", "polarization")),
                         ("mentions", ("comment_count", "collections")))
+    # V25n 数据回填：声量爆发告警的口径修正（竞品负面不再算进品牌条数、热榜广场主语改空间合计）。
+    # 只改播种代码治不了存量库——同一 sandbox / 固定评委账号再次登录走纯 SELECT 复用，
+    # 永远看不到新文案，而那个账号正是我们公布给评委的入口。
+    # 幂等、只认自己生成的模板、不删任何告警行；失败不阻断启动（降级为「旧文案仍在」）。
+    try:
+        from .seed_corpus import backfill_spike_caliber
+        with SessionLocal() as _s:
+            n = backfill_spike_caliber(_s)
+        if n:
+            logging.getLogger(__name__).info("[migrate] 声量爆发告警口径回填 %s 条", n)
+    except Exception as e:                                   # noqa: BLE001 — 迁移失败不阻断启动
+        logging.getLogger(__name__).warning("[migrate] 声量爆发口径回填跳过：%s", e)
 
 
 def _relax_not_null(*specs: tuple[str, tuple[str, ...]]) -> None:

@@ -107,7 +107,11 @@ def _fmt_day(v: Any) -> str:
 
 _SEV = {"low": "低", "medium": "中", "high": "高", "critical": "危急"}
 _SEV_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
-_STATUS = {"monitoring": "监测中", "responding": "处置中", "redteamed": "已压测", "resolved": "已解决"}
+# 事件状态文案必须与 intelligence._EVENT_STATUSES / intel.js STATUS_LABEL 同源。
+# 从前这里写「监测中」：随包语料是历史快照、聚类事件从无人工流转记录，status 一律回落
+# monitoring，于是导出的 HTML 战报页眉写「历史快照」、正文每行却挂「监测中」——
+# 同一份文档自相矛盾，且与 App 情报中心的「待处置」是同一个键的两种说法。
+_STATUS = {"monitoring": "待处置", "responding": "处置中", "redteamed": "已压测", "resolved": "已闭环"}
 _SENTI = {"positive": "正面", "negative": "负面", "neutral": "中性"}
 
 
@@ -127,7 +131,7 @@ def _status_badge(v: Any) -> str:
     if key in _STATUS:
         return f'<span class="badge st-{key}">{_STATUS[key]}</span>'
     if v in (None, ""):                    # 无人工流转记录 → 模型默认 monitoring
-        return '<span class="badge st-monitoring">监测中</span>'
+        return '<span class="badge st-monitoring">待处置</span>'
     return _esc(v)
 
 

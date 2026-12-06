@@ -50,7 +50,7 @@
 .in-ov-t td{padding:9px 12px}
 .in-ov-row{cursor:pointer}
 .in-ov-row:hover td{background:var(--brand-soft)}
-.in-ov-i{font-weight:900;font-variant-numeric:tabular-nums;color:var(--muted);width:34px}
+.in-ov-i{font-weight:900;font-variant-numeric:tabular-nums;color:var(--muted);width:44px;white-space:nowrap}
 .in-ov-n{font-weight:700;overflow-wrap:anywhere}
 .in-ov-c{font-variant-numeric:tabular-nums}
 .in-ov-w{font-weight:800;color:var(--neg);font-variant-numeric:tabular-nums}

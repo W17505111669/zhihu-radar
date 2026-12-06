@@ -1612,9 +1612,29 @@ def list_alerts(status: Optional[str] = None, limit: int = 200, offset: int = 0,
         stmt = stmt.where(Alert.status == status)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     al = db.execute(stmt.order_by(desc(Alert.id)).limit(limit).offset(offset)).scalars().all()
-    return {"items": [{"id": a.id, "mention_id": a.mention_id, "kind": a.kind, "severity": a.severity,
-                       "message": a.message, "status": a.status, "created_at": a.created_at.isoformat()} for a in al],
-            "total": total, "limit": limit, "offset": offset}
+    # V25n additive：告警此前只带 created_at（= 告警行生成/装载时刻），页面上没有任何
+    # 事件时间，2020 年的快照负面读起来像此刻的告警。补原帖发布时间与溯源三态。
+    # 一次 IN 查询批量取，避免逐条 N+1；取不到一律 None，绝不补造时间。
+    mids = [a.mention_id for a in al if a.mention_id]
+    mmap = {}
+    if mids:
+        for m in db.execute(select(Mention).where(Mention.id.in_(mids))).scalars():
+            mmap[m.id] = m
+    items = []
+    # V25n：DateTime 列不带时区，SQLite 读回是 naive UTC。直接 isoformat() 不带偏移量，
+    # 浏览器 new Date() 会按**本地时区**解析，于是 01:23 被印成 17:23（差 8 小时）。
+    # 与 intelligence._aware 同一口径：naive 一律补 UTC，让前端自己换算。
+    def _iso(d):
+        if not d:
+            return None
+        return (d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)).isoformat()
+    for a in al:
+        m = mmap.get(a.mention_id)
+        items.append({"id": a.id, "mention_id": a.mention_id, "kind": a.kind, "severity": a.severity,
+                      "message": a.message, "status": a.status, "created_at": _iso(a.created_at),
+                      "published_at": _iso(m.published_at) if m else None,
+                      "is_demo": (Q.is_demo_row(m) if m else None)})
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @api.post("/alerts/{aid}/{action}")

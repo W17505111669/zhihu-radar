@@ -112,6 +112,14 @@ def analyze_mention(text: str, brand: str, competitors: list, upvotes, cfg: LLMC
     }
 
 
+# 「隐性危机」判据：加权负面占比 − 声量负面占比 超过 10 个百分点。
+# 全站唯一口径，简报与副驾驶共用。此前简报是 >0pp（任何正差都定性成危机，
+# 对进位噪声敏感），副驾驶是 >10pp，同一个量两套说法。
+# 收敛方向是把简报**收紧**到副驾驶口径——绝不能反过来把这里放宽成 0 来对齐，
+# 那会让危机标签对任何正差恒真，正是本项目一直在治的假闸门。
+HIDDEN_CRISIS_GAP = 0.1
+
+
 def influence_weight(upvotes) -> float:
     """知乎影响力权重：log2(赞同+2)，高赞大 V 远超水贴。
 
@@ -1043,8 +1051,13 @@ def report_markdown(rep: Report) -> str:
     if s.get("notice"):
         _dc, _rc = s.get("demo_count") or 0, s.get("real_count") or 0
         lines += ["> ⚠ " + s["notice"] + (f"（本报告 {_dc} 条离线演示 / {_rc} 条真实采集）" if _rc else ""), ""]
+    # V25n：比率只在存储层 round(x,3) 进位一次。这里原来又 round(x*100) 进到整数，
+    # 11.5% 与 12.1% 双双塌成 12%，导出件里「加权高于声量」的差当场消失。
+    # :.1f 对已是 3 位小数的比率是精确移位，不是第二次进位。缺失印「—」，不补 0。
+    def _p1(v):
+        return "—" if v is None else f"{v * 100:.1f}%"
     lines += [
-             f"- 总提及 {s['total']} · 声量负面占比 {round(s['negative_ratio']*100)}% · **影响力加权负面占比 {round(s.get('weighted_negative_ratio',0)*100)}%** · 竞品提及 {s['competitor_mentions']}",
+             f"- 总提及 {s['total']} · 声量负面占比 {_p1(s.get('negative_ratio'))} · **影响力加权负面占比 {_p1(s.get('weighted_negative_ratio'))}** · 竞品提及 {s['competitor_mentions']}",
              f"- 真实性：真实用户 {a.get('real_user',0)} / 疑似软广 {a.get('suspected_ad',0)} / 疑似水军 {a.get('suspected_troll',0)} / 反串 {a.get('sarcasm',0)}", ""]
     b = s.get("brief")
     if b:
@@ -1198,6 +1211,73 @@ def _resolve_fact_card(facts: str, draft: str) -> tuple[str, str]:
     return "\n".join(str(x) for x in ks)[:1200], "已由知乎知识库检索补充事实卡"
 
 
+# 事实核验接地闸门：判定理由必须能在事实卡里**逐字**找到连续片段。
+# 判据沿用参数徽章那套「必须是原文子串」，不做语义相似度、不猜阈值分数。
+# 8 字是「一个可辨认的中文短语」的下限，短于此的命中（「产品」「用户」「事实卡：」）没有判别力。
+_GROUND_MIN = 8
+
+
+def _longest_common_span(a: str, b: str) -> str:
+    """a 中最长的、逐字连续出现在 b 里的片段。O(len(a)*len(b)) 时间、O(len(b)) 空间。"""
+    if not a or not b:
+        return ""
+    best = best_end = 0
+    prev = [0] * (len(b) + 1)
+    for i in range(1, len(a) + 1):
+        cur = [0] * (len(b) + 1)
+        ai = a[i - 1]
+        for j in range(1, len(b) + 1):
+            if ai == b[j - 1]:
+                cur[j] = prev[j - 1] + 1
+                if cur[j] > best:
+                    best, best_end = cur[j], i
+        prev = cur
+    return a[best_end - best:best_end]
+
+
+def _ground_fact_check(items, fact_card: str) -> list[dict]:
+    """给蓝队每条事实核验打上「有没有事实卡原文依据」。
+
+    【为什么必须做】_BLUE_SYS 里「依据事实卡的判定理由」只是提示词里的一句话，
+    后端原来零校验直接回传。事实卡为空（未配置 / 知识库额度耗尽 / 无命中）时，
+    模型照样输出确定语气的 verdict + basis，界面把它渲染成已核验事实——
+    这正是本项目铁律「绝不用生成内容冒充真实数据」要禁的事。
+    与副驾驶角标强校验同一套路：接不上地的显式降级并标注，不静默丢弃也不照单全收。
+    """
+    card = (fact_card or "").strip()
+    out: list[dict] = []
+    for f in items or []:
+        if not isinstance(f, dict):
+            continue
+        g = dict(f)
+        basis = str(g.get("basis") or "")
+        if not card:
+            g["grounded"] = False
+            g["ground_note"] = "本轮未注入事实卡，该判定无事实依据，仅为模型推断"
+        else:
+            span = _longest_common_span(basis, card)
+            if len(span) >= _GROUND_MIN:
+                g["grounded"] = True
+                g["ground_span"] = span
+                g["ground_note"] = "事实卡原文命中：" + span
+            else:
+                g["grounded"] = False
+                g["ground_note"] = f"事实卡中未找到该判定的原文依据（最长命中 {len(span)} 字，不足 {_GROUND_MIN} 字）"
+        out.append(g)
+    return out
+
+
+def _kept_commitments(blue: dict, rewrite: str) -> tuple[list[str], int]:
+    """新增承诺必须逐字出现在终版声明里——提示词这么要求，后端就得这么校验。
+
+    接不上地的直接剔除并计数（与副驾驶剔除无法溯源角标同口径），
+    否则前端 markPhrases 高亮不到，用户以为漏渲染，实际是模型编了一条没写进去的承诺。
+    """
+    raw = [c.strip() for c in (blue.get("added_commitments") or []) if isinstance(c, str) and c.strip()]
+    kept = [c for c in raw if c in rewrite]
+    return kept, len(raw) - len(kept)
+
+
 def pr_redteam(db: Session, org: Organization, draft: str, cfg: LLMConfig, facts: str = "", parallel: bool = True,
                intensity: str = "normal") -> dict:
     if not (draft or "").strip():
@@ -1261,9 +1341,11 @@ def pr_redteam(db: Session, org: Organization, draft: str, cfg: LLMConfig, facts
     ok2 = [a for a in round2 if a["_ok"]]
     risk_after = _weighted_risk([(a["risk_score"], a["_w"]) for a in round2]) if ok2 else risk_before
     pub2 = [{k: a[k] for k in ("persona", "retest_comment", "risk_score", "resolved")} for a in round2]
+    commitments, dropped = _kept_commitments(blue, rewrite)
     return {"ok": True, "round1_red": pub1, "red_team": pub1, "round2_retest": pub2,
-            "fact_check": blue.get("fact_check", []), "rewrite": rewrite,
-            "removed_phrases": blue.get("removed_phrases", []), "added_commitments": blue.get("added_commitments", []),
+            "fact_check": _ground_fact_check(blue.get("fact_check", []), fact_card), "rewrite": rewrite,
+            "removed_phrases": blue.get("removed_phrases", []), "added_commitments": commitments,
+            "commitments_dropped": dropped,
             "risk_before": risk_before, "risk_after": risk_after, "fixes": blue.get("fixes", []),
             "round2_ok": bool(ok2), "facts_used": bool(fact_card), "fact_note": fact_note,
             "elapsed_ms": int((time.perf_counter() - t0) * 1000),
@@ -1272,7 +1354,8 @@ def pr_redteam(db: Session, org: Organization, draft: str, cfg: LLMConfig, facts
 
 def pr_redteam_demo(intensity: str = "normal") -> dict:
     """与真实返回 100% 字段一致的演示（大疆逆光避障炸机实战案例）。
-    风险分按所选烈度的画像权重计算，保证与 Round 3 同口径可比。"""
+    风险分按所选烈度的画像权重计算，保证与 Round 3 同口径可比。
+    事实核验走**同一条**接地闸门 _ground_fact_check，演示不豁免。"""
     ic = intensity_conf(intensity)
     round1 = [
         {"persona": "踩坑硬核维权用户", "attack": "「动态范围不足是主因」？我炸机时全程手动悬停，日志显示视觉模块全黑帧——这是硬件选型偷工减料！赔偿到底给不给准话？", "landmine": "确认逆光场景下视觉传感器动态范围不足是主因", "risk_score": 90, "fact_gap": "回避赔偿与时间表，把软件帧丢失甩成硬件边界"},
@@ -1287,13 +1370,27 @@ def pr_redteam_demo(intensity: str = "normal") -> dict:
     weights = {p[0]: ic["weights"].get(p[0], p[1]) for p in _RED_PERSONAS}
     rb = _weighted_risk([(a["risk_score"], weights[a["persona"]]) for a in round1])
     ra = _weighted_risk([(a["risk_score"], weights[a["persona"]]) for a in round2])
+    # 演示事实卡：只放案例里**已有的官方事实**。终版声明里的推送日期/批次/理赔是蓝队
+    # 新提出的**承诺**（走 added_commitments 单独标注），不是已核验事实，绝不塞进事实卡
+    # 来让接地闸门变绿——那正是本项目一直在治的「让量具恒真」。
+    demo_card = ("v2.3.0 强逆光+低空悬停场景视觉模块帧丢失为已知固件逻辑缺陷；"
+                 "标称 46min 为无风理想悬停值，实际受风速/负载影响。")
+    demo_fc = [
+        {"issue": "逆光避障失效炸机", "verdict": "产品缺陷", "action": "补偿/修复",
+         "basis": "v2.3.0 强逆光+低空悬停场景视觉模块帧丢失为已知固件逻辑缺陷"},
+        {"issue": "续航虚标", "verdict": "用户误用", "action": "数据辟谣",
+         "basis": "标称 46min 为无风理想悬停值，实际受风速/负载影响"},
+    ]
+    demo_rewrite = "经全量复盘近 30 日炸机日志，确认 v2.3.0 固件在强逆光+低空悬停场景存在视觉模块帧丢失（固件逻辑缺陷，非硬件动态范围限制），导致避障失效。v2.3.1 固件将于 5 月 31 日 18:00 准时推送修复；6 月 3 日前完成受影响批次免费换新+炸机全额理赔，无需用户举证操作；72 小时内公布序列号自查入口，进度每日更新。"
+    demo_commits, demo_dropped = _kept_commitments({"added_commitments": [
+        "v2.3.1 固件将于 5 月 31 日 18:00 准时推送修复",
+        "受影响批次免费换新+炸机全额理赔，无需用户举证操作",
+        "72 小时内公布序列号自查入口，进度每日更新"]}, demo_rewrite)
     return {"ok": True, "demo": True, "round1_red": round1, "red_team": round1, "round2_retest": round2,
-            "fact_check": [
-                {"issue": "逆光避障失效炸机", "verdict": "产品缺陷", "action": "补偿/修复", "basis": "事实卡：v2.3.0 强逆光+低空悬停场景视觉模块帧丢失为已知固件逻辑缺陷"},
-                {"issue": "续航虚标", "verdict": "用户误用", "action": "数据辟谣", "basis": "事实卡：标称 46min 为无风理想悬停值，实际受风速/负载影响，需公布实测口径"}],
-            "rewrite": "经全量复盘近 30 日炸机日志，确认 v2.3.0 固件在强逆光+低空悬停场景存在视觉模块帧丢失（固件逻辑缺陷，非硬件动态范围限制），导致避障失效。v2.3.1 固件将于 5 月 31 日 18:00 准时推送修复；6 月 3 日前完成受影响批次免费换新+炸机全额理赔，无需用户举证操作；72 小时内公布序列号自查入口，进度每日更新。",
+            "fact_check": _ground_fact_check(demo_fc, demo_card),
+            "rewrite": demo_rewrite,
             "removed_phrases": ["确认逆光场景下视觉传感器动态范围不足是主因", "技术不甩锅，责任不推诿", "同步上线《逆光飞行安全指南》短视频"],
-            "added_commitments": ["v2.3.1 固件将于 5 月 31 日 18:00 准时推送修复", "受影响批次免费换新+炸机全额理赔，无需用户举证操作", "72 小时内公布序列号自查入口，进度每日更新"],
+            "added_commitments": demo_commits, "commitments_dropped": demo_dropped,
             "risk_before": rb, "risk_after": ra, "round2_ok": True,
             "intensity": intensity if intensity in _INTENSITY else "normal", "intensity_label": ic["label"],
             "fixes": ["删除「动态范围不足是主因/技术不甩锅」等甩锅与空话口实", "认领固件逻辑缺陷，给出具体版本+推送日期+免费换新+全额理赔+72h时间表", "用可核查承诺堵死竞品对比与维权追问"],

@@ -63,15 +63,19 @@ for (const [text, want] of CASES) {
 }
 
 // ---- 2. 全语料保真度：子串 + 起点不落在数字/负号中间 ----
-// 两份都扫：seed_corpus 是虚构兜底档案，real_corpus 是**评委实际看到的真实语料**。
-// 从前只扫 seed_corpus，对外却写「全语料逐枚校验」——评委真正看到的那份恰好没被这条闸门覆盖，
-// 数字不假但覆盖面被措辞放大了。现在两份都进闸门，承诺与校验范围一致。
-const CORPORA = ["seed_corpus.json", "real_corpus.json"];
+// **三份都扫**：seed_corpus 是虚构兜底档案，real_corpus 是评委看到的真实长文，
+// real_hot 是热榜广场的 150 条观点摘要——它们同样在提及明细页渲染参数徽章
+// （routers 的提及明细跨空间：品牌长文来自 zhihu_search，热榜观点来自 question_answers）。
+// 从前只扫前两份，旁白却说「正文里的参数徽章逐枚校验过」，热榜那 150 条恰好没被覆盖：
+// 数字不假但覆盖面被措辞放大了。现在校验范围与承诺一致。
+// 地板必须**按份给**：长文语料基线 1420/1945 枚，热榜摘要是短文本、基线只有个位数，
+// 用同一个 500 枚地板去卡它，要么误报塌方、要么把它排除在闸门外——后者正是从前的做法。
+const CORPORA = { "seed_corpus.json": 500, "real_corpus.json": 500, "real_hot.json": 3 };
 let total = 0, midNumber = 0, notSubstring = 0;
 const samples = [];
 const perCorpus = [];
 let textCount = 0;
-for (const name of CORPORA) {
+for (const [name, floor] of Object.entries(CORPORA)) {
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, "backend", "saas", name), "utf8"));
   const texts = [];
   (function walk(o) {
@@ -100,9 +104,8 @@ for (const name of CORPORA) {
       }
     }
   }
-  // 地板不能只判 0：real_hot 这类短标题语料只命中 7 枚也能过「非空」，闸门照样空转。
-  // 两份长文语料的实测基线是 1420 / 1945 枚，取 500 为地板——留足波动余量，又能抓住塌方。
-  if (mine < 500) bad(`${name} 只命中 ${mine} 枚参数（基线 1420/1945），该份校验已塌方`);
+  // 地板不能只判 0：命中 1 枚也能过「非空」，闸门照样空转。按份给地板，见上方注释。
+  if (mine < floor) bad(`${name} 只命中 ${mine} 枚参数（该份地板 ${floor}），该份校验已塌方`);
   textCount += texts.length;
   perCorpus.push(`${name} ${texts.length} 条/${mine} 枚`);
 }
