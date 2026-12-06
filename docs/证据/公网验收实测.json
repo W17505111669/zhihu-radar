@@ -5,7 +5,7 @@
       "no": 1,
       "name": "首页直开（非下载/非证书错/非登录墙）",
       "status": "PASS",
-      "detail": "HTTP 200, 3985B, 0.2s, 含标题=True"
+      "detail": "HTTP 200, 4067B, 0.36s, 含标题=True"
     },
     {
       "no": "1b",
@@ -15,27 +15,27 @@
     },
     {
       "no": 2,
-      "name": "离线演示智库一键进入 → 演示空间",
+      "name": "全功能演示一键进入 → 首屏产业空间（真实语料）",
       "status": "PASS",
-      "detail": "HTTP 200, 0.87s, mentions.total=300, corpus_total=2790"
+      "detail": "HTTP 200, 1.06s, mentions.total=375, corpus_total=3109"
     },
     {
       "no": 3,
       "name": "真实语料体验 → 条数与随包语料一致且带真实链接",
       "status": "PASS",
-      "detail": "HTTP 200, 1.96s, total=2959（随包语料 2959）, 首页100条中真实链接=100, demo_total=0"
+      "detail": "HTTP 200, 1.92s, total=2959（随包语料 2959）, 首页100条中真实链接=100, demo_total=0"
     },
     {
       "no": 4,
-      "name": "「只看高质量」筛选生效",
+      "name": "「只看高质量」筛选生效（条数与语料 quality_pass 逐条一致）",
       "status": "PASS",
-      "detail": "演示空间 300 → 142"
+      "detail": "首屏空间 375 → 375（语料 quality_pass=375）"
     },
     {
       "no": 5,
-      "name": "演示组织热榜无密钥时显式标注离线演示（不冒充真实）",
+      "name": "演示组织热榜也是真实官方榜单（零虚构、条条真实链接、缺失字段为 null）",
       "status": "PASS",
-      "detail": "HTTP 200, 100 条, is_demo=100, 带url=0, seeded_demo=False, notice=离线演示智库 · 原创虚构内容，非真实知乎抓取；条目 url 一律留空。真实数据…"
+      "detail": "HTTP 200, 30 条, is_demo=0, 带url=30, 热度/极化度均为null=30, seeded_demo=False, notice含hot_list+未返回=True, notice=真实热榜语料：话题来自知乎开放平台 hot_list 官方接口，观点来自 que…"
     },
     {
       "no": "5b",
@@ -59,7 +59,7 @@
       "no": 6,
       "name": "AI 无密钥优雅降级（无 5xx，4xx 点名缺密钥）+ 演示路径 200",
       "status": "PASS",
-      "detail": "{\"真实路径\": {\"副驾驶\": {\"http\": 200, \"s\": 13.31}, \"机会雷达\": {\"http\": 200, \"s\": 4.63}, \"红蓝对抗\": {\"http\": 200, \"s\": 19.42}, \"作战卡\": {\"http\": 200, \"s\": 0.48}}, \"演示路径\": {\"机会雷达-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.18}, \"红蓝对抗-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.16}}}"
+      "detail": "{\"真实路径\": {\"副驾驶\": {\"http\": 200, \"s\": 12.23}, \"机会雷达\": {\"http\": 200, \"s\": 9.61}, \"红蓝对抗\": {\"http\": 200, \"s\": 15.72}, \"作战卡\": {\"http\": 200, \"s\": 0.75}}, \"演示路径\": {\"机会雷达-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.24}, \"红蓝对抗-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.21}}}"
     },
     {
       "no": 8,
@@ -77,7 +77,7 @@
       "no": 7,
       "name": "375px 零水平溢出（浏览器实测，见下）",
       "status": "SKIP",
-      "detail": "本脚本不覆盖。已用浏览器对**同一份 deploy_staging 字节**在 375×812 实测：documentElement.scrollWidth == clientWidth == 375，落地页与登录后的提及明细页均无横向溢出；超宽元素全部落在可横滚导航条或 position:fixed 的关闭态抽屉内。公网 URL 本身未做浏览器视口实测。"
+      "detail": "本脚本不覆盖。已用浏览器对**同一份 deploy_staging 字节**在 375×812 对**全部 12 个页面**逐页实测（2026-12-06 V22）：documentElement.scrollWidth - clientWidth == 0，12/12 页零横向溢出。此前只测过落地页与提及明细页，本轮扩到 redteam/dashboard/hothub/opportunity/monitors/mentions/alerts/dive/reports/billing/settings/intel 全量。公网 URL 本身未做浏览器视口实测。"
     },
     {
       "no": 9,
@@ -89,7 +89,7 @@
       "no": 10,
       "name": "公布测试账号可登录且有语料",
       "status": "PASS",
-      "detail": "HTTP 200, 1.28s, mentions.total=300"
+      "detail": "HTTP 200, 1.26s, mentions.total=375"
     },
     {
       "no": 11,

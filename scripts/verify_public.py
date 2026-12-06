@@ -183,10 +183,17 @@ def main():
         n_url = sum(1 for r in rows if r.get("url"))
         n_null = sum(1 for r in rows if r.get("heat") is None and r.get("polarization") is None)
         notice = h.get("notice") or ""
+        # 断言 notice 的**实质**，不要钉营销措辞。从前判 `"真实采集" in notice`，
+        # 产品文案改成「真实热榜语料：…hot_list 官方接口…」后这条就误报 FAIL：
+        # 零虚构 / 条条真实链接 / 缺失字段 null 三项实质全对，只有四个字对不上。
+        # 改钉两个结构性事实：官方接口标识 hot_list（稳定标识符，不随文案改写漂移）
+        # 与降级声明「未返回」。措辞可以改，这两件事不许消失。
+        notice_ok = ("hot_list" in notice and "未返回" in notice)
         hot_ok = (s2 == 200 and rows and n_demo == 0 and n_url == len(rows)
-                  and n_null == len(rows) and "真实采集" in notice)
+                  and n_null == len(rows) and notice_ok)
         hot_detail = (f"HTTP {s2}, {len(rows)} 条, is_demo={n_demo}, 带url={n_url}, "
-                      f"热度/极化度均为null={n_null}, seeded_demo={h.get('seeded_demo')}, notice={notice[:40]}…")
+                      f"热度/极化度均为null={n_null}, seeded_demo={h.get('seeded_demo')}, "
+                      f"notice含hot_list+未返回={notice_ok}, notice={notice[:40]}…")
     rec(5, "演示组织热榜也是真实官方榜单（零虚构、条条真实链接、缺失字段为 null）", hot_ok, hot_detail)
     # 5b 真实热榜的缺失字段降级：hot_list 不返回 heat/polarization，
     #    必须是 null 而不是补 0（前端据此印「热度未提供 / 极化度未知」）。
