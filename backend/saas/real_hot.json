@@ -26,7 +26,7 @@
   "Url": 150,
   "Summary": 150
  },
- "analysis_model": "qwen-max",
+ "analysis_model": "qwen4-max",
  "analysis_rubric": "backend/saas/authenticity.py（与全站同一套；档位由代码按 ad_ratio 阈值判）",
  "total": 30,
  "opinions_total": 150,
@@ -57,15 +57,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币",
+      "量子计算安全",
+      "加密货币通缩叙事"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于BTC通缩与量子计算机影响的讨论，无推广内容"
+     "authenticity_reason": "个人对BTC通缩叙事与量子风险的分析，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112662739449664613",
@@ -79,16 +83,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币行情波动",
+      "加密市场洗盘",
+      "交易所抗量子升级投入",
+      "投资者情绪"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是市场观察与事件转述，无推广内容"
+     "authenticity_reason": "个人行情复盘与交易所出资事件转述，含看空判断，无推广导流"
     },
     {
      "external_id": "2112674733925914316",
@@ -106,12 +115,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币链上异动",
+      "沉睡地址激活",
+      "加密货币市场观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述，无推广内容"
+     "authenticity_reason": "链上数据事实转述与科普分析，带引用标注，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112710081192129618",
@@ -125,16 +138,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
+     "risk_level": "medium",
+     "risk_reason": "渲染币圈流动性隐患与远古钱包苏醒风险，并暗示自身回答被平台限流，属负面担忧与轻度平台吐槽",
+     "topics": [
+      "加密货币风险",
+      "比特币流动性与筹码结构",
+      "远古钱包苏醒",
+      "平台流量异常"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是币圈风险分析，无推广内容"
+     "authenticity_reason": "个人币圈风险分析与限流吐槽，无导流无卖点，正文截断仅据可见部分"
     },
     {
      "external_id": "2112657689486561401",
@@ -148,16 +166,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币历史行情回顾",
+      "加密货币市场情绪",
+      "加密行业危机事件",
+      "后量子安全议题"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是对比特币历史事件的回顾，无推广内容"
+     "authenticity_reason": "主体为历史行情观点复盘，无购买导流与卖点堆砌，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -184,16 +207,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视市场需求",
+      "复联五预售票房",
+      "电影行业观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是市场观察，无推广内容"
+     "authenticity_reason": "行业观点分析，含预售数据与朋友抢票细节，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112561958536979884",
@@ -207,16 +234,22 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
+     "risk_level": "medium",
+     "risk_reason": "吐槽影院借热门影片大幅涨价、割韭菜，易引发观众对票价的不满共鸣",
+     "topics": [
+      "电影票价上涨",
+      "IMAX观影",
+      "复联5上映",
+      "影院定价争议",
+      "个人观影消费体验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观影体验与吐槽，无推广内容"
+     "authenticity_reason": "主体为亲历票价对比与吐槽，有具体价格场次细节，无推广"
     },
     {
      "external_id": "2112639929117365412",
@@ -230,16 +263,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "超级英雄电影",
+      "漫威票房预售",
+      "审美疲劳争议",
+      "影视行业观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和情绪表达，无推广内容"
+     "authenticity_reason": "个人观点反驳唱衰论，有预售数据锚点并承认漫威烂片，无推广"
     },
     {
      "external_id": "2112632560425739601",
@@ -254,15 +292,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "中国电影产业",
+      "国产商业电影",
+      "战狼2/哪吒2/我不是药神",
+      "行业观点吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "个人行业观察与吐槽，举例论证无购买导流，推广占比为零"
     },
     {
      "external_id": "2112607725372846282",
@@ -276,16 +319,24 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
-     "authenticity": "real_user",
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
+     "risk_level": "medium",
+     "risk_reason": "以反讽方式贬损国产电影与女性题材，易引发性别对立与影迷争论",
+     "topics": [
+      "影视行业寒冬",
+      "国产电影",
+      "女性题材影片",
+      "反讽吐槽"
+     ],
+     "authenticity": "sarcasm",
      "ad_ratio": 0.0,
-     "ad_evidence": [],
+     "ad_evidence": [
+      "再一次证明了影视寒冬仅针对国产电影。",
+      "挺好的，多拍点女性友好，国产电影还会更好"
+     ],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点，无推广内容"
+     "authenticity_reason": "表面夸赞实为讥刺国产片，反讽主导，无任何推广"
     }
    ],
    "opinion_count": 5
@@ -312,16 +363,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场绩效考核",
+      "上下级关系与管理手段",
+      "老实人被针对"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与观点，无推广内容"
+     "authenticity_reason": "个人职场处境分析与观点表达，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112491234560317104",
@@ -335,16 +390,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场关系",
+      "领导与下属博弈",
+      "薪资绩效争议",
+      "维权建议"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与观点分享，无推广内容"
+     "authenticity_reason": "个人职场经验分析与吐槽，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112102736116371512",
@@ -358,16 +418,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场辞退",
+      "财务转账失误",
+      "劳动权益与绩效报复",
+      "职场沟通态度"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与观点分享，无推广内容"
+     "authenticity_reason": "主体为公司辞退经历转述与个人观点，无推广无导流"
     },
     {
      "external_id": "2112592211946874427",
@@ -381,16 +446,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.5,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场生存规则",
+      "工资多发处理",
+      "财务与管理责任"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是职场观点讨论，无推广内容"
+     "authenticity_reason": "个人职场观点吐槽，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111860979646588636",
@@ -404,16 +473,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "劳动纠纷",
+      "裁员与辞退",
+      "职场经验推测"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和推测，无推广内容"
+     "authenticity_reason": "个人对裁员动机的推测评论，含可能等对冲词，无任何推广"
     }
    ],
    "opinion_count": 5
@@ -440,16 +513,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "暖冬影响",
+      "病虫害与传染病",
+      "农作物减产"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于气候变化对蚊虫和农作物影响的讨论，无推广内容"
+     "authenticity_reason": "个人对暖冬危害的观点科普，无任何推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112497329722896542",
@@ -464,15 +541,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "天气热搜准确性质疑",
+      "气象数据科普",
+      "厄尔尼诺与海温异常",
+      "网友调侃吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与网友调侃，无推广内容"
+     "authenticity_reason": "主体为热搜辟谣与气象数据科普，有官方信源，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112332579865154265",
@@ -487,15 +569,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "美丽异木棉冬季开花",
+      "物候与天气异常",
+      "惠州本地生活见闻"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观察和吐槽，无推广内容"
+     "authenticity_reason": "个人本地见闻与调侃，有具体时间地点细节，无任何推广"
     },
     {
      "external_id": "2112075244219393695",
@@ -510,15 +596,21 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "冬季异常高温",
+      "气候变化影响",
+      "冬小麦与农业风险",
+      "病虫害与蝗灾",
+      "呼吸道传染病科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于冬季异常高温对农作物和健康的影响分析，无推广内容"
+     "authenticity_reason": "主体为异常高温危害科普分析，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112393032645480795",
@@ -536,12 +628,15 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "生活日常",
+      "冬季雷雨天气疑惑"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历，无推广内容"
+     "authenticity_reason": "个人凌晨醒来记录天气疑问，无品牌无推广，含具体时空细节"
     }
    ],
    "opinion_count": 5
@@ -569,15 +664,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "天基反导系统",
+      "可复用火箭与航天技术",
+      "中美军事技术观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于天基反导系统的讨论，无推广内容"
+     "authenticity_reason": "军事航天技术分析与历史评估转述，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112636418606511056",
@@ -591,16 +690,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "航天发展",
+      "长征九号与星舰",
+      "核威慑与战略安全",
+      "中美俄实力对比"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于核威慑和航天技术的讨论，无推广内容"
+     "authenticity_reason": "个人地缘战略推测评论，含可能等对冲词，无任何推广导流"
     },
     {
      "external_id": "2112630151531980433",
@@ -615,15 +719,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "航天术语科普",
+      "翻译误读纠正",
+      "运载火箭载荷适配器"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人吐槽和解释，无推广内容"
+     "authenticity_reason": "术语纠错科普加吐槽，无任何推广导流内容"
     },
     {
      "external_id": "2112623190472134734",
@@ -641,12 +749,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "天基反导拦截",
+      "军事航天技术",
+      "反导系统科普分析"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析与事件讨论，无推广内容"
+     "authenticity_reason": "主体为技术科普与个人分析，含部署局限权衡，无任何推广"
     },
     {
      "external_id": "2112642835535218115",
@@ -661,15 +773,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "中美战略博弈",
+      "星球大战计划",
+      "反卫星与太空军事技术",
+      "时事评论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与个人观点，无推广内容"
+     "authenticity_reason": "个人时政军事观察与调侃，无任何推广导流内容"
     }
    ],
    "opinion_count": 5
@@ -700,12 +817,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI大模型原理",
+      "Transformer架构",
+      "AI生成人脸同质化"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析，无推广内容"
+     "authenticity_reason": "主体为AI原理科普与模型差异说明，无推广导流"
     },
     {
      "external_id": "2112673331266823105",
@@ -720,15 +841,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "生成模型后训练",
+      "RL美学Reward偏好偏差",
+      "AI技术科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析，无推广内容"
+     "authenticity_reason": "主体为RL奖励偏好技术科普，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112678916699711484",
@@ -742,16 +867,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI剧集《渡骸》",
+      "AI生成角色细节",
+      "影视制作时间与成本",
+      "B站AI内容"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是描述B站AI剧《渡骸》中的角色和细节，无推广内容"
+     "authenticity_reason": "主体为AI剧画面细节的具体举证分析，无购买导流与卖点堆砌"
     },
     {
      "external_id": "2111475079922173583",
@@ -766,15 +896,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI剧制作成本",
+      "AI建模抽卡机制",
+      "AI影视行业观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和吐槽，无推广内容"
+     "authenticity_reason": "主体为AI剧成本的行业分析与自嘲开场，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112480298566947839",
@@ -792,12 +926,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "文学名句引用",
+      "颜值与审美讨论",
+      "类比式观点科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点表达，无推广内容"
+     "authenticity_reason": "个人审美类比观点，无推广导流；正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -824,16 +962,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
+     "risk_level": "medium",
+     "risk_reason": "质疑精神外科新技术宣传夸大疗效、隐瞒不可逆脑损伤风险，涉医疗安全争议",
+     "topics": [
+      "精神外科手术",
+      "磁波刀聚焦超声",
+      "医疗宣传质疑",
+      "医学科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是对手术技术的批评与科普，无推广内容"
+     "authenticity_reason": "主体为医学原理科普与宣传质疑，含历史与风险论证，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2111918221460780782",
@@ -848,15 +991,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "磁波刀(MR-HIFU)技术科普",
+      "高强度聚焦超声治疗原理",
+      "医疗术语与商业命名"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术科普，无推广内容"
+     "authenticity_reason": "从业者亲历培训加技术科普，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112283044065433364",
@@ -870,16 +1017,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
+     "risk_level": "medium",
+     "risk_reason": "以亲身就医经历指精神类疾病诊疗为草台班子，涉儿童发育迟缓误诊延误，易引发医疗信任争议",
+     "topics": [
+      "儿童发育迟缓与ADHD就医",
+      "精神科诊疗水平质疑",
+      "专家号与误诊延误",
+      "中成药疗效吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人就医经历分享，无推广内容"
+     "authenticity_reason": "第一人称多年就医经历含具体时空与批评，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112285451679802301",
@@ -893,16 +1045,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
+     "risk_level": "medium",
+     "risk_reason": "以疑问方式将该手术类比前额叶切除术，暗指操作与副作用存在医疗安全及伦理隐患，易引发质疑扩散",
+     "topics": [
+      "手术操作与副作用质疑",
+      "前额叶切除术类比",
+      "医疗安全与伦理争议"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人疑问，无推广内容"
+     "authenticity_reason": "个人疑问式质疑，含对冲表述，无任何推广内容"
     },
     {
      "external_id": "2112700354840229794",
@@ -916,16 +1072,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
+     "risk_level": "medium",
+     "risk_reason": "批评手术未按流程进行临床试验登记与伦理审核，并指可造成不可逆脑损伤，涉医疗安全与伦理争议",
+     "topics": [
+      "精神疾病外科治疗",
+      "医疗伦理与临床试验规范",
+      "脑组织不可逆损伤风险"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术解释与批评，无推广内容"
+     "authenticity_reason": "主体为医学科普与伦理流程批评，无任何推广，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -953,15 +1113,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI替代人类工作",
+      "AI医疗与医患关系",
+      "医闹与责任归属"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和吐槽，无推广内容"
+     "authenticity_reason": "个人对AI与医闹的观点吐槽，无任何推广导流内容"
     },
     {
      "external_id": "2112676635958953808",
@@ -979,12 +1143,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI能否取代医生",
+      "职业责任与追责",
+      "人工智能与就业"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与行业观察，无推广内容"
+     "authenticity_reason": "主体为AI与医生责任的个人观点讨论，无任何推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112618864081123261",
@@ -998,16 +1166,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.6,
+     "risk_level": "medium",
+     "risk_reason": "对医生群体作负面概括，涉知情同意与医患矛盾，易引发对立争议",
+     "topics": [
+      "医患沟通",
+      "知情同意签字",
+      "医疗行业吐槽",
+      "AI与医生对比"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "个人观察吐槽医生沟通，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112634229225940354",
@@ -1022,15 +1195,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "安慰剂效应",
+      "医学科普",
+      "二战医疗史"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是历史故事与医学现象介绍，无推广内容"
+     "authenticity_reason": "主体为安慰剂效应历史科普，无品牌无推广导流"
     },
     {
      "external_id": "2112684657464682010",
@@ -1048,12 +1225,17 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI与医疗",
+      "人文关怀与共情",
+      "技术与人本主义",
+      "思政理论视角讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点讨论，无推广内容"
+     "authenticity_reason": "个人观点与理论分析AI医疗人文，无推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -1080,16 +1262,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.5,
+     "risk_level": "medium",
+     "risk_reason": "以“只是在吹牛”贬损他人言论，并断言大排量国产摩托无前景，涉禁摩政策争议，属观点吐槽无质量安全问题",
+     "topics": [
+      "国产摩托车销量排名",
+      "大排量摩托车市场前景",
+      "禁摩政策",
+      "行业观点争论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点表达，无推广内容"
+     "authenticity_reason": "以具体销量数据反驳他人说法的行业批评，无推广导流"
     },
     {
      "external_id": "2112420183637759070",
@@ -1103,16 +1290,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
+     "risk_level": "medium",
+     "risk_reason": "看衰张雪机车市场前景与融资回本能力，断言其销量封顶、需转型电摩，属负面唱衰观点",
+     "topics": [
+      "摩托车行业市场空间",
+      "张雪机车经营前景",
+      "电动两轮车市场",
+      "融资与盈利质疑"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人对张雪机车的市场分析与建议，无推广内容"
+     "authenticity_reason": "主体为个人市场判断与行业观察，无推广导流，属推测性批评"
     },
     {
      "external_id": "2111191486305980439",
@@ -1126,16 +1318,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "官宣用词不规范",
+      "摩托车与机车术语辨析",
+      "重庆投资项目",
+      "国标术语核验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是吐槽与行业术语讨论，无推广内容"
+     "authenticity_reason": "主体为引国标核验术语的批评吐槽，玩梗非反串，无推广"
     },
     {
      "external_id": "2112632501088818106",
@@ -1153,12 +1350,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "工厂产能建设",
+      "摩托车行业",
+      "投产周期分析"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是工厂建设与投产时间的分析，无推广内容"
+     "authenticity_reason": "个人对产能爬坡的行业分析，无推广无导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112433661069022369",
@@ -1173,15 +1374,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "摩托车产品线布局",
+      "小排量代步车与电摩",
+      "企业经营挑战讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点，无推广内容"
+     "authenticity_reason": "个人纠偏式行业观点，无卖点堆砌无导流，推广占比为零"
     }
    ],
    "opinion_count": 5
@@ -1208,16 +1413,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "战斗机研发进度",
+      "苏75与AMCA质疑",
+      "航展模型推销",
+      "中俄印五代机对比"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是批评与观点，无推广内容"
+     "authenticity_reason": "军事技术吐槽对比，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112107401381929180",
@@ -1231,16 +1441,22 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "珠海航展",
+      "轻型双模态战斗机",
+      "中航工业",
+      "隐身战机技术",
+      "军事装备观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述，无推广内容"
+     "authenticity_reason": "航展展品事实转述加个人感慨，无购买引导与卖点堆砌"
     },
     {
      "external_id": "2111896557033476463",
@@ -1254,16 +1470,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.2,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "战机结构观察",
+      "升力风扇质疑",
+      "军事话题调侃"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观察与吐槽，无推广内容"
+     "authenticity_reason": "主体为自行查看机体的观察与调侃质疑，无任何推广导流"
     },
     {
      "external_id": "2111997080759816921",
@@ -1277,16 +1497,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "轻型战斗机概念设计",
+      "有人/无人双构型",
+      "中国航空工业能力",
+      "军事技术分析"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于战斗机设计概念的讨论，无推广内容"
+     "authenticity_reason": "主体为战机概念的技术分析与个人观点，无任何推广导流"
     },
     {
      "external_id": "2111882363248681210",
@@ -1304,12 +1529,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "军事航空",
+      "枭龙战机",
+      "五代机"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "内容仅标题，无正文无法判断推广成分"
+     "authenticity_reason": "仅标题式短句无正文，无推广无导流，属中性提及"
     }
    ],
    "opinion_count": 5
@@ -1336,16 +1565,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.6,
+     "risk_level": "medium",
+     "risk_reason": "批评小林制药红曲保健品质量安全与GMP宣传误导，涉监管漏洞，非目标品牌自身舆情",
+     "topics": [
+      "小林制药红曲事件",
+      "保健品监管与GMP规范",
+      "企业宣传误导",
+      "日本食品法规"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与批评，无推广内容"
+     "authenticity_reason": "主体为监管制度与事件批评分析，有法规时间线锚点，无推广"
     },
     {
      "external_id": "2112463297232623382",
@@ -1359,16 +1593,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.75,
+     "risk_level": "high",
+     "risk_reason": "涉保健品致肾损伤的质量安全事故与大规模就医、补偿不力的集体维权批评，负面舆情风险高",
+     "topics": [
+      "小林制药红曲保健品事件",
+      "保健品安全与肾损伤",
+      "跨国企业危机公关",
+      "消费者赔偿与维权"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与批评，无推广内容"
+     "authenticity_reason": "主体为引用就医数据与追踪研究的批评报道，无推广，属真实观点"
     },
     {
      "external_id": "2112346853320802802",
@@ -1382,16 +1621,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
+     "risk_level": "medium",
+     "risk_reason": "讨论小林制药红曲肾毒性事件，质疑产品安全与消费者辨别能力，涉药品质量安全议题（非目标品牌自身）",
+     "topics": [
+      "小林制药红曲事件",
+      "食品药品安全",
+      "消费者权益与信息不对称",
+      "行业监管"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点讨论，无推广内容"
+     "authenticity_reason": "事件评论与科普分析，无任何推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112624443751191848",
@@ -1405,16 +1649,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.85,
+     "risk_level": "high",
+     "risk_reason": "涉保健品致死与召回的质量安全事件，指称数百人死亡且数字上升，负面指控严重",
+     "topics": [
+      "小林制药红曲保健品事件",
+      "产品质量与用药安全",
+      "召回与企业责任"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述，无推广内容"
+     "authenticity_reason": "主体为召回时间线事件转述与批评，无推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112514736633930302",
@@ -1428,16 +1676,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
+     "risk_level": "medium",
+     "risk_reason": "以患者身份指名指控小林制药利用“天然药品”迷信骗钱，涉药品保健安全争议，措辞激烈易引发品牌对立",
+     "topics": [
+      "破除天然药品迷信",
+      "降尿酸保健品广告乱象",
+      "小林制药红曲争议",
+      "处方药与保健品有效性对比"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与批评，无推广内容"
+     "authenticity_reason": "患者第一人称经历加药物史实锚点的批评，无任何推广导流"
     }
    ],
    "opinion_count": 5
@@ -1465,15 +1718,18 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "谷歌服务内地可访问性",
+      "网络封锁与技术观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观察和体验，无推广内容"
+     "authenticity_reason": "个人技术观察与实测描述，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112362589019697475",
@@ -1488,15 +1744,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "谷歌Antigravity开放港澳地区",
+      "AI编程工具服务范围",
+      "官方地区支持政策"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与分析，无推广内容"
+     "authenticity_reason": "归因报道加个人分析，无卖点堆砌与导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112264764302935970",
@@ -1510,16 +1770,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.6,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI工具使用体验",
+      "网络访问与封号",
+      "Claude Opus额度与地区可用性",
+      "远程软件价格对比"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人体验和观点，无推广内容"
+     "authenticity_reason": "个人使用感受与地区额度吐槽，含价格对比与缺点，无导流"
     },
     {
      "external_id": "2112559048994322265",
@@ -1533,16 +1798,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
+     "risk_level": "medium",
+     "risk_reason": "涉防火墙政策敏感议题，并唱衰国产大模型高定价、负债与破产前景，属无实证的个人推断",
+     "topics": [
+      "国产大模型竞争",
+      "谷歌政策与港澳可用性",
+      "网络审查与互联网产业",
+      "模型定价与厂商生存"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点讨论，无推广内容"
+     "authenticity_reason": "个人行业评论与吐槽，含可能等对冲词，无任何推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112103181106811178",
@@ -1557,15 +1827,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "Google Antigravity 港澳地区开放",
+      "账号地区与登录校验",
+      "AI订阅分层与付费门槛"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述，无推广内容"
+     "authenticity_reason": "主体为查官方FAQ的地区核验与订阅分层说明，含付费门槛吐槽，无导流"
     }
    ],
    "opinion_count": 5
@@ -1593,15 +1867,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "游戏实体版与数字版统一定价",
+      "版号与国内平台激活码限制",
+      "发行商定价策略讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点表达，无推广内容"
+     "authenticity_reason": "个人对定价与版号的分析吐槽，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112654688730478180",
@@ -1615,16 +1893,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "仙剑四重制版",
+      "游戏体量与通关时长",
+      "JRPG",
+      "预告片新增内容"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人游戏体验与期待，无推广内容"
+     "authenticity_reason": "主体为个人通关体验与预告内容分析，无导流无卖点堆砌"
     },
     {
      "external_id": "2112663116332920920",
@@ -1638,16 +1921,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "仙剑奇侠传四重制版",
+      "怀旧情怀与青春记忆",
+      "游戏定价与消费意愿",
+      "个人情感自述"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与情感表达，无推广内容"
+     "authenticity_reason": "主体为个人怀旧情感自述，含年龄经历细节，无导流无卖点堆砌"
     },
     {
      "external_id": "2112692943807108653",
@@ -1661,16 +1949,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.2,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "仙剑4重制定价",
+      "游戏售价合理性",
+      "物价对比/重庆小面指数"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与物价分析，无推广内容"
+     "authenticity_reason": "个人物价指数类比与观点论证，有具体数据锚点，无推广"
     },
     {
      "external_id": "2112715440266940973",
@@ -1684,16 +1976,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
+     "risk_level": "medium",
+     "risk_reason": "老粉吐槽198元定价偏贵、重制版质量中规中矩，质疑只靠老粉难拓客，属一般负面评价",
+     "topics": [
+      "仙剑奇侠传重制版",
+      "游戏定价争议",
+      "游戏质量与IP拓客"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "老粉第一人称定价吐槽与质量权衡，无推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -1720,16 +2016,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "核电建设规模",
+      "能源发展数据解读",
+      "行业科普澄清"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是基于数据的核电站建设情况分析，无推广内容"
+     "authenticity_reason": "主体为引用蓝皮书数据的核电科普澄清，无推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112218658151855530",
@@ -1744,15 +2044,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "中美能源装机对比",
+      "光伏风电发展",
+      "时事评论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是数据对比，无推广内容"
+     "authenticity_reason": "主体为中美装机数据对比的个人观点评论，无任何推广导流"
     },
     {
      "external_id": "2112286257413997353",
@@ -1767,15 +2071,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "特朗普涉核电言论",
+      "中美核电建设对比",
+      "统计口径核查",
+      "能源产业分析"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点分析，无推广内容"
+     "authenticity_reason": "主体为事实核查与观点分析，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112610665361954341",
@@ -1790,15 +2099,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "核电发展",
+      "中美能源对比",
+      "能源政策"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述，无推广内容"
+     "authenticity_reason": "核电行业事实分析，含政策时间线与推测对冲，无任何推广"
     },
     {
      "external_id": "2112272203769304284",
@@ -1816,12 +2129,17 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "核电技术",
+      "中美核电对比",
+      "三里岛事故",
+      "能源行业观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与分析，无推广内容"
+     "authenticity_reason": "核电存量与事故史的科普分析，无推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -1852,12 +2170,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "高铁商务座定价与售票规则",
+      "公务出行报销制度",
+      "铁路客运产品稀缺性"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点讨论，无推广内容"
+     "authenticity_reason": "主体为高铁座席与报销制度的个人分析，无任何推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112297298017505451",
@@ -1872,15 +2194,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "铁路客运价格规则调整",
+      "动车商务座起码里程",
+      "短途票价与出行消费"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是政策解读，无推广内容"
+     "authenticity_reason": "新规解读与举例算账，含执行票价打折权衡，无任何推广导流"
     },
     {
      "external_id": "2112191481263939779",
@@ -1895,15 +2221,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "高铁商务座定价",
+      "铁路票价市场化",
+      "公共舆论争议"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点，无推广内容"
+     "authenticity_reason": "个人对票价定价的观点表达，无任何推广或导流内容"
     },
     {
      "external_id": "2112175864192447569",
@@ -1921,12 +2251,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "高铁商务座票价调整",
+      "差旅报销与职级待遇",
+      "公共政策个人影响讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和吐槽，无推广内容"
+     "authenticity_reason": "个人经历与观点讨论，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112590581692220084",
@@ -1941,15 +2275,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "健身房定价与消费分层",
+      "低价健身房卫生与使用秩序",
+      "商务座服务体验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人体验和吐槽，无推广内容"
+     "authenticity_reason": "个人办卡退卡实测经历与吐槽，无推广导流"
     }
    ],
    "opinion_count": 5
@@ -1977,15 +2315,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI安全与治理",
+      "大模型技术观察",
+      "Anthropic限速方案"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和分析，无推广内容"
+     "authenticity_reason": "个人对AI研究的观点分析，含批评与担忧，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112470849529894465",
@@ -2003,12 +2345,17 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI大模型",
+      "Anthropic与OpenAI对比",
+      "Loss指标归一化分析",
+      "技术科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析，无推广内容"
+     "authenticity_reason": "主体为Loss数据归一化技术分析，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112519506207708406",
@@ -2023,15 +2370,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "大模型预训练与Scaling Law路线之争",
+      "OpenAI与Anthropic对比",
+      "AI行业内斗与技术评论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与行业观察，无推广内容"
+     "authenticity_reason": "技术路线观点夹政治梗调侃，有公开演讲锚点，无任何推广"
     },
     {
      "external_id": "2112669793614669798",
@@ -2049,12 +2400,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI大模型迭代",
+      "预训练与后训练技术",
+      "模型版本与数据清洗"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析，无推广内容"
+     "authenticity_reason": "主体为模型预训练迭代的技术观察，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112464033907487578",
@@ -2072,12 +2427,17 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "AI大模型预训练Loss曲线",
+      "模型能力衡量指标",
+      "AI发展速度与安全治理",
+      "OpenAI与Anthropic技术公开"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与技术分析，无推广内容"
+     "authenticity_reason": "主体为技术资讯与行业分析，无推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -2104,16 +2464,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "电视剧《三十而已》剧情吐槽",
+      "编剧创作合理性批评",
+      "留学费用与阶层认知"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是剧情批评，无推广内容"
+     "authenticity_reason": "以剧情细节为据的个人观剧吐槽批评，无任何推广导流"
     },
     {
      "external_id": "2112302750948136375",
@@ -2128,15 +2492,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视剧剧情解读",
+      "三十而已人物分析",
+      "两性情感关系"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是剧情分析，无推广内容"
+     "authenticity_reason": "影视剧人物剧情分析观点，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112537595628593297",
@@ -2150,16 +2518,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视剧角色评价",
+      "三十而已王漫妮",
+      "剧情吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是剧情吐槽，无推广内容"
+     "authenticity_reason": "针对虚构角色的剧情吐槽观点，无任何推广导流内容"
     },
     {
      "external_id": "2112550558858993691",
@@ -2173,16 +2545,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.35,
      "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "risk_reason": "含性别刻板印象与物化式表述，属个人观点争论，无品牌相关风险",
+     "topics": [
+      "影视剧人物讨论",
+      "婚恋与择偶观",
+      "阶层差异",
+      "性别议题"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与社会观察，无推广内容"
+     "authenticity_reason": "个人对剧中人物的婚恋阶层吐槽，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2112528214396499926",
@@ -2196,16 +2573,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.45,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视剧剧情吐槽",
+      "干部职级常识科普",
+      "网络夸大宣传质疑"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "主体为剧情与职级常识的个人批评，无任何推广导流"
     }
    ],
    "opinion_count": 5
@@ -2232,16 +2613,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "机械加工公差",
+      "精度等级标准",
+      "技术科普与质疑"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是技术分析，无推广内容"
+     "authenticity_reason": "主体为引国标数据的公差技术批评，无任何推广导流"
     },
     {
      "external_id": "2108880863631099110",
@@ -2255,16 +2640,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.65,
+     "risk_level": "medium",
+     "risk_reason": "以贬损口吻批评厂家加工精度不达标、称其没订单，并质疑其抱怨国标，属带攻击性的行业吐槽",
+     "topics": [
+      "机械加工精度与公差",
+      "国标严格性争议",
+      "3D打印铝型材DIY",
+      "制造业订单与质量"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "主体为公差精度技术吐槽，有具体尺寸锚点，无任何推广"
     },
     {
      "external_id": "2089336259915276686",
@@ -2278,16 +2668,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.85,
+     "risk_level": "medium",
+     "risk_reason": "针对加工精度误差的强烈情绪化吐槽与质量质疑，含粗口，但未指向具体品牌、无传播量证据",
+     "topics": [
+      "加工精度误差",
+      "制造质量吐槽",
+      "用户情绪化差评"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人吐槽，无推广内容"
+     "authenticity_reason": "个人对3mm误差的具体吐槽，无任何推广导流内容"
     },
     {
      "external_id": "2089711777068143227",
@@ -2301,16 +2695,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.6,
+     "risk_level": "medium",
+     "risk_reason": "质疑厂家加工精度不达标并以水泥预制件反讽，属产品质量吐槽",
+     "topics": [
+      "加工精度质疑",
+      "制造工艺水平",
+      "行业对比吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人吐槽，无推广内容"
+     "authenticity_reason": "主体为精度对比的技术性质疑与调侃，无任何推广内容"
     },
     {
      "external_id": "2109250998443296340",
@@ -2324,16 +2722,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "机械加工公差",
+      "国标标准质疑",
+      "技术科普与纠错"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观察与技术分析，无推广内容"
+     "authenticity_reason": "主体为公差国标技术分析纠错，玩梗开场，无任何推广内容"
     }
    ],
    "opinion_count": 5
@@ -2361,15 +2763,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "娱乐圈星二代",
+      "陈佩斯与陈强",
+      "演员父辈成就比较"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于娱乐圈二代的讨论，无推广内容"
+     "authenticity_reason": "个人行业观察与举例讨论星二代，无任何推广导流"
     },
     {
      "external_id": "2112106687763052386",
@@ -2383,16 +2789,23 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
-     "authenticity": "real_user",
+     "topics": [
+      "星二代",
+      "娱乐圈市场萎缩",
+      "财富再分配调侃"
+     ],
+     "authenticity": "sarcasm",
      "ad_ratio": 0.0,
-     "ad_evidence": [],
+     "ad_evidence": [
+      "这是好事啊！",
+      "本质上是星一代把自己的财富重新分配给社会了"
+     ],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点，无推广内容"
+     "authenticity_reason": "全文反讽调侃星二代亏损，无任何推广内容"
     },
     {
      "external_id": "2112213177048027218",
@@ -2407,15 +2820,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "星二代进娱乐圈",
+      "演艺世家子承父业",
+      "娱乐圈现象讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点表达，无推广内容"
+     "authenticity_reason": "电影台词玩梗加世家举例的个人观点，无推广导流"
     },
     {
      "external_id": "2112318987195387988",
@@ -2429,16 +2846,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "星二代出道",
+      "娱乐圈资源与话语权",
+      "行业辈分与乱象吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和吐槽，无推广内容"
+     "authenticity_reason": "主体为娱乐圈星二代现象的个人吐槽观点，无任何推广或导流"
     },
     {
      "external_id": "2110860566155871155",
@@ -2452,16 +2873,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.3,
      "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "risk_reason": "含对历史人物的贬称及未经证实的名人祖籍断言，涉民族历史话题有轻度争议，与目标品牌无关",
+     "topics": [
+      "历史冷知识",
+      "贱籍制度",
+      "六小龄童家世",
+      "雍正改革评价"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是历史知识分享，无推广内容"
+     "authenticity_reason": "历史冷知识与个人观点讨论，无任何推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -2492,12 +2918,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "情感关系",
+      "恋爱心理",
+      "双向奔赴判断"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是情感观点，无推广内容"
+     "authenticity_reason": "情感观点分享，无品牌无导流无推广，属真实经验表达"
     },
     {
      "external_id": "2111582137514209515",
@@ -2512,15 +2942,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "成功观与人生价值",
+      "巴菲特盖茨言论辨析",
+      "个人观点表达"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和思考，无推广内容"
+     "authenticity_reason": "个人思辨观点，无推广无导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111413095071597604",
@@ -2534,16 +2968,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.6,
+     "risk_level": "medium",
+     "risk_reason": "涉两性对立的情绪化吐槽，易引发性别议题争议，无品牌指向",
+     "topics": [
+      "两性关系",
+      "婚姻与情感",
+      "性别议题",
+      "网络舆论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和情绪表达，无推广内容"
+     "authenticity_reason": "个人情感观点吐槽，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111418122385221415",
@@ -2557,16 +2996,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "诗经引用",
+      "传统文化",
+      "古诗文释义"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是引用和解释《诗经》内容，无推广"
+     "authenticity_reason": "古诗引用与释义分享，无任何品牌推广或导流内容"
     },
     {
      "external_id": "2111773427237508521",
@@ -2580,16 +3023,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "人生感悟",
+      "爱与亲密关系",
+      "心理成长"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人情感观点，无推广内容"
+     "authenticity_reason": "个人对爱与亲密关系的感悟思辨，无任何推广或导流内容"
     }
    ],
    "opinion_count": 5
@@ -2617,15 +3064,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "量子力学数学基础",
+      "线性代数教材推荐",
+      "物理学习方法"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是书籍推荐与学习建议，无推广内容"
+     "authenticity_reason": "主体为学习经验与教材科普，书价属对价信息，无导流钩子"
     },
     {
      "external_id": "1998478326159914079",
@@ -2643,12 +3094,17 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "量子力学学习",
+      "线性代数与数学基础",
+      "教材推荐",
+      "科普答疑"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是量子力学课程的数学要求介绍，无推广内容"
+     "authenticity_reason": "主体为量子力学数学基础科普与教材说明，无推广导流内容"
     },
     {
      "external_id": "2112535343551534345",
@@ -2663,15 +3119,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "量子力学数学基础",
+      "线性代数学习",
+      "物理系学习方法"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是量子力学与线性代数的科普，无推广内容"
+     "authenticity_reason": "主体为量子力学所需线性代数的科普解答，无任何推广导流"
     },
     {
      "external_id": "1998344274790609534",
@@ -2686,15 +3146,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "线性代数",
+      "量子力学",
+      "数学科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是数学概念的科普，无推广内容"
+     "authenticity_reason": "纯数学科普观点阐述，无品牌推广与导流内容"
     },
     {
      "external_id": "1997929394824573095",
@@ -2709,17 +3173,21 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "线性代数教材推荐",
+      "在线教程资源分享",
+      "量子物理"
+     ],
      "authenticity": "real_user",
-     "ad_ratio": 0.1,
+     "ad_ratio": 0.35,
      "ad_evidence": [
       "这里有在线教程 kb.kmath.cn"
      ],
      "has_ad_component": true,
-     "authenticity_reason": "主体是书籍推荐，夹带少量在线教程链接"
+     "authenticity_reason": "主体为教材选购经验并含权衡，夹带一处在线教程网址导流"
     }
    ],
    "opinion_count": 5
@@ -2747,15 +3215,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视台词引用",
+      "我爱我家梗",
+      "幽默调侃"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "内容为幽默调侃，无推广信息"
+     "authenticity_reason": "纯玩梗引用经典台词，无任何推广或导流内容"
     },
     {
      "external_id": "458828268",
@@ -2770,15 +3242,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "情景喜剧评价",
+      "我爱我家与武林外传对比",
+      "英达导演作品"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是两部电视剧的对比分析，无推广内容"
+     "authenticity_reason": "影视剧对比讨论与反驳观点，无任何推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2107581458235799114",
@@ -2793,15 +3269,18 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "台词/金句点评",
+      "社会阶层与民生调侃"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人情绪表达，无推广内容"
+     "authenticity_reason": "个人对一句台词的简短观感点评，无任何推广导流"
     },
     {
      "external_id": "88575587146",
@@ -2816,15 +3295,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.2,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "影视评论",
+      "我爱我家",
+      "喜剧创作与地域文化差异"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是关于《我爱我家》的分析，无推广内容"
+     "authenticity_reason": "文艺评论分析地域文化差异，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111441566095169139",
@@ -2838,16 +3321,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "华语电视剧台词",
+      "经典台词赏析",
+      "影视观感"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与情感表达，无推广内容"
+     "authenticity_reason": "个人台词偏好表达，无任何推广或导流内容"
     }
    ],
    "opinion_count": 5
@@ -2875,15 +3362,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "漫威观影顺序",
+      "复联5补剧指南",
+      "影视剧推荐"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观影建议，无推广内容"
+     "authenticity_reason": "个人观影补剧建议，含可看/必看的取舍判断，无任何推广导流"
     },
     {
      "external_id": "2107580515830255696",
@@ -2898,15 +3389,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "漫威电影",
+      "剧集剧情讨论",
+      "个人观影经验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观影经历与观点，无推广内容"
+     "authenticity_reason": "主体为个人观影经历与剧情了解，无推广导流，含对差评片的取舍"
     },
     {
      "external_id": "2105793947654215254",
@@ -2920,16 +3415,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "内地电影市场票房下滑",
+      "复仇者联盟5定档",
+      "短视频短剧冲击院线",
+      "进口大片竞争"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是电影市场分析，无推广内容"
+     "authenticity_reason": "行业观察与票房数据吐槽，无导流无卖点，正文截断仅据可见部分"
     },
     {
      "external_id": "2067657286873510863",
@@ -2943,16 +3443,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "漫威新片公布",
+      "蜘蛛侠：崭新之日",
+      "复仇者联盟5：毁灭之日",
+      "片名吐槽"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是用户对电影的吐槽，无推广内容"
+     "authenticity_reason": "个人对漫威片名的情绪化吐槽玩梗，无任何推广内容"
     },
     {
      "external_id": "2098185858331439175",
@@ -2966,16 +3471,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "漫威电影",
+      "复仇者联盟5观影门槛",
+      "蜘蛛侠4",
+      "系列前作补片争议"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和吐槽，无推广内容"
+     "authenticity_reason": "个人观影观点与玩梗吐槽，无推广导流，含对比论证"
     }
    ],
    "opinion_count": 5
@@ -3002,16 +3512,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "综艺《后会友期》观后感",
+      "张萌与马天宇友情",
+      "童年创伤与情绪表达"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观后感和对友情的讨论，无推广内容"
+     "authenticity_reason": "个人观综艺情感评论，含具体细节与观点，无任何推广"
     },
     {
      "external_id": "2109324165841015506",
@@ -3026,15 +3540,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "明星人物评价",
+      "红楼梦角色类比",
+      "娱乐圈话题讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和人物对比，无推广内容"
+     "authenticity_reason": "个人玩梗式人物类比评论，无推广无导流，含善意对冲表述"
     },
     {
      "external_id": "2108324357495904058",
@@ -3049,15 +3567,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "明星姐弟关系",
+      "综艺人物解读",
+      "娱乐八卦"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和分析，无推广内容"
+     "authenticity_reason": "个人对明星关系的观点分析，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2108278806490436669",
@@ -3072,15 +3594,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "综艺人物评价",
+      "张萌与马天宇关系解读",
+      "明星相处方式讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和情绪表达，无推广内容"
+     "authenticity_reason": "个人对综艺人物的主观解读，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2103966992818516913",
@@ -3095,15 +3621,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "娱乐圈明星人际关系",
+      "张萌与马天宇互动争议",
+      "网友推测性评论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和情绪表达，无推广内容"
+     "authenticity_reason": "个人推测性八卦评论，多处用可能对冲，无任何推广"
     }
    ],
    "opinion_count": 5
@@ -3130,16 +3660,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "加密货币爆仓",
+      "比特币价格回撤",
+      "杠杆强平与卖压分析",
+      "宏观流动性"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与分析，无推广内容"
+     "authenticity_reason": "主体为爆仓数据与卖压结构分析，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112545939034588840",
@@ -3153,16 +3688,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币",
+      "加密货币安全",
+      "私钥破解风险",
+      "硅基文明与AI"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与行业观察，无推广内容"
+     "authenticity_reason": "个人观点推测，含可能/大概率对冲，无推广无导流"
     },
     {
      "external_id": "2112636743019148573",
@@ -3177,15 +3717,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "比特币价格下跌",
+      "杠杆爆仓与衍生品强平",
+      "加密市场数据核验",
+      "媒体叙事纠偏"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件分析，无推广内容"
+     "authenticity_reason": "主体为引用CoinGlass数据的市场分析并纠正媒体说法，无推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112695135737861455",
@@ -3199,16 +3744,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "币圈暴跌",
+      "比特币安全共识",
+      "AI密码学突破",
+      "市场流动性"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是对比特币暴跌原因的分析，无推广内容"
+     "authenticity_reason": "主体为币圈暴跌的个人分析，含理论威胁限定，无推广；正文截断仅据可见部分"
     },
     {
      "external_id": "2112663941822297381",
@@ -3222,16 +3772,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "加密货币",
+      "比特币安全性",
+      "投资者信仰",
+      "金融市场冲击"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与分析，无推广内容"
+     "authenticity_reason": "个人观点与行业分析，含证据对冲表述，无任何推广导流"
     }
    ],
    "opinion_count": 5
@@ -3259,15 +3814,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "短剧题材创作导向",
+      "社会上升通道与阶层流动",
+      "内容监管讨论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点分析，无推广内容"
+     "authenticity_reason": "社会现象分析与观点讨论，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111551189083080376",
@@ -3282,15 +3841,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "短剧题材监管",
+      "官媒批评",
+      "阶层上升与社会心态",
+      "文化现象评论"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点分析，无推广内容"
+     "authenticity_reason": "主体为社会文化观察与观点解读，无推广无导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111426888262591109",
@@ -3304,16 +3868,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.55,
+     "risk_level": "medium",
+     "risk_reason": "对短剧监管与字节跳动的批评性观点，指其贪婪、激化社会矛盾，属一般负面吐槽，无质量安全或集体投诉",
+     "topics": [
+      "短剧行业监管政策",
+      "字节跳动商业模式",
+      "就业与文化产业",
+      "直播带货"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与批评，无推广内容"
+     "authenticity_reason": "主体为政策与行业批评观点，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111740630871426631",
@@ -3328,15 +3897,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "微短剧监管",
+      "题材同质化",
+      "儿童微短剧"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点分析，无推广内容"
+     "authenticity_reason": "主体为对监管点名的独立解读与行业观察，无推广导流"
     },
     {
      "external_id": "2111440634640856706",
@@ -3350,16 +3923,22 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
-     "risk_level": "low",
-     "risk_reason": "",
-     "topics": [],
+     "sentiment": "negative",
+     "sentiment_score": -0.7,
+     "risk_level": "medium",
+     "risk_reason": "对电影行业强烈不满与对立情绪，唱衰春节档票房，属情绪化行业吐槽",
+     "topics": [
+      "微短剧与电影之争",
+      "AI短剧",
+      "春节档票房",
+      "观众观影偏好",
+      "电影行业批评"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点和批评，无推广内容"
+     "authenticity_reason": "个人观影观点吐槽与票房预测，无任何推广导流内容"
     }
    ],
    "opinion_count": 5
@@ -3387,15 +3966,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.2,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "武汉城市历史",
+      "汉口码头与商业文化",
+      "Bistro饮食文化"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是历史文化介绍，无推广内容"
+     "authenticity_reason": "主体为城市历史饮食文化调侃科普，引诗有据，无任何推广"
     },
     {
      "external_id": "2110787669928178889",
@@ -3410,15 +3993,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "武汉餐饮品牌",
+      "新式西餐与漂亮饭",
+      "城市商业观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点与行业观察，无推广内容"
+     "authenticity_reason": "个人经历加行业观察，无卖点堆砌与导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2110339183751455270",
@@ -3433,15 +4020,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "武汉西餐历史",
+      "城市饮食文化",
+      "地域文化观察"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是历史回顾与分析，无推广内容"
+     "authenticity_reason": "史料考据与城市文化分析，无推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2111080514945823943",
@@ -3456,15 +4047,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "晚清饮食文化",
+      "西餐在地化",
+      "武汉口味特点"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是历史背景介绍，无推广内容"
+     "authenticity_reason": "历史饮食考据式个人观点，无推广无导流，玩梗不构成反讽"
     },
     {
      "external_id": "2111874506642015320",
@@ -3479,19 +4074,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
-     "authenticity": "suspected_ad",
-     "ad_ratio": 0.7,
-     "ad_evidence": [
-      "万拾合宜：NEED、野果Yeego、Pick Chill",
-      "与万拾合宜齐名的得川、甘趣餐创等公司旗下品牌近几年同样在多地开出首店，迅速在所属商圈成为新晋“排队王”。",
-      "The boots泥靴、ANOTHER ROOM别屋等品牌所属卓智方健公司；泛嘉旗下包括韩餐KCOOKING、Podo Podo等；得川旗下则包括创意西餐厅O’eat、…"
+     "topics": [
+      "武汉本土餐饮资本",
+      "西餐/漂亮饭品牌",
+      "餐饮集团孵化品牌盘点"
      ],
-     "has_ad_component": true,
-     "authenticity_reason": "通篇列举多个品牌及其旗下餐厅，无实测无缺点，推广构成主体"
+     "authenticity": "real_user",
+     "ad_ratio": 0.0,
+     "ad_evidence": [],
+     "has_ad_component": false,
+     "authenticity_reason": "主体为餐饮资本与品牌归属的行业盘点，无导流无卖点堆砌，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -3522,12 +4117,16 @@
      "sentiment_score": 0.0,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场晋升",
+      "与领导沟通",
+      "职场心理调适"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是职场建议，无推广内容"
+     "authenticity_reason": "职场经验建议与同事案例，无任何推广导流；正文截断仅据可见部分"
     },
     {
      "external_id": "2111091428826801212",
@@ -3541,16 +4140,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.4,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场晋升",
+      "年度考核评优",
+      "个人职业发展"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是职场观点讨论，无推广内容"
+     "authenticity_reason": "职场观点批评，无任何推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2111705205066699473",
@@ -3565,15 +4168,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "体制内晋升",
+      "职场心态调适",
+      "职级与工作年限"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体为个人职场经验分享，无推广内容"
+     "authenticity_reason": "个人职场经验建议，无任何推广导流内容"
     },
     {
      "external_id": "2107048106374199236",
@@ -3588,15 +4195,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场晋升",
+      "干部考核提拔",
+      "体制内工作经验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是职场经验分享，无推广内容"
+     "authenticity_reason": "主体为职场提拔经验分析与劝慰，无任何推广，正文截断仅据可见部分"
     },
     {
      "external_id": "2112183060825483209",
@@ -3611,15 +4222,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "职场晋升",
+      "干部提拔机制",
+      "职场人际关系"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是职场经验分享，无推广内容"
+     "authenticity_reason": "职场晋升经验观点分享，无任何推广导流，正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5
@@ -3647,15 +4262,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.15,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "海军舰艇开放日参观",
+      "055型驱逐舰",
+      "军事装备观察科普"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是参观建议和个人经验分享，无推广内容"
+     "authenticity_reason": "个人未中签经历加舰艇观察科普，无推广导流，正文截断仅据可见部分"
     },
     {
      "external_id": "2112534967372747817",
@@ -3669,16 +4288,21 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.6,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "珠海航展",
+      "055型导弹驱逐舰",
+      "海军舰艇开放参观",
+      "个人现场体验"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历与现场细节展示，无推广内容"
+     "authenticity_reason": "第一人称现场探访记录含舷号细节与图片，无任何推广导流"
     },
     {
      "external_id": "2112596330048767750",
@@ -3692,16 +4316,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.55,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "055型驱逐舰",
+      "海军舷号与舰艇批次",
+      "国防装备发展"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是事件事实转述与分析，无推广内容"
+     "authenticity_reason": "军事舷号科普与个人解读，无推广导流内容"
     },
     {
      "external_id": "2112599541769938186",
@@ -3715,16 +4343,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.35,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "海军舰艇开放参观",
+      "军人日常趣事",
+      "个人亲历分享"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人经历分享，无推广内容"
+     "authenticity_reason": "第一人称参观亲历段子，含具体场景细节，无任何推广导流"
     },
     {
      "external_id": "2112486339870512959",
@@ -3739,15 +4371,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "知乎提问吐槽",
+      "珠海航展",
+      "军舰参观期待"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人愿望表达，无推广内容"
+     "authenticity_reason": "个人调侃与观展愿望，无任何推广或导流内容"
     }
    ],
    "opinion_count": 5
@@ -3774,16 +4410,22 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "positive",
+     "sentiment_score": 0.78,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "方程豹鲨鱼皮卡实拍",
+      "新车发布会与首任车主交付",
+      "皮卡空间与多场景玩法"
+     ],
      "authenticity": "real_user",
-     "ad_ratio": 0.0,
-     "ad_evidence": [],
-     "has_ad_component": false,
-     "authenticity_reason": "主体为实拍图片和视频展示，无明显推广内容"
+     "ad_ratio": 0.1,
+     "ad_evidence": [
+      "玩法也很多，一辆皮卡解锁六种生活，车可以变成三层楼！"
+     ],
+     "has_ad_component": true,
+     "authenticity_reason": "主体为发布会现场实拍与个人见闻，仅一句卖点式夸赞夹带"
     },
     {
      "external_id": "2111596633800627185",
@@ -3798,15 +4440,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": -0.05,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "车型目标人群定位",
+      "越野皮卡消费观察",
+      "价格与购买力调侃"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人观点，无推广内容"
+     "authenticity_reason": "个人市场定位观点与调侃，无推广导流，无捏造指控"
     },
     {
      "external_id": "2111741911337793515",
@@ -3821,15 +4467,19 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "汽车前脸外观对比",
+      "车标偏好",
+      "网友互动投票"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是个人选择观点，无推广内容"
+     "authenticity_reason": "个人外观偏好互动提问，无卖点无导流，玩梗不构成反讽"
     },
     {
      "external_id": "2111743089710846224",
@@ -3843,16 +4493,20 @@
      "comment_count": null,
      "published_at": null,
      "analyzed": true,
-     "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment": "negative",
+     "sentiment_score": -0.3,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "车企竞争调侃",
+      "比亚迪方程豹",
+      "皮卡与SUV市场"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是观点表达，无推广内容"
+     "authenticity_reason": "单句玩梗吐槽车企竞争，无卖点无导流，属个人观点"
     },
     {
      "external_id": "2111587506068124200",
@@ -3867,15 +4521,20 @@
      "published_at": null,
      "analyzed": true,
      "sentiment": "neutral",
-     "sentiment_score": 0.0,
+     "sentiment_score": 0.1,
      "risk_level": "low",
      "risk_reason": "",
-     "topics": [],
+     "topics": [
+      "方程豹Shark皮卡",
+      "新车发布会现场",
+      "外观与底盘设计",
+      "高管出场花絮"
+     ],
      "authenticity": "real_user",
      "ad_ratio": 0.0,
      "ad_evidence": [],
      "has_ad_component": false,
-     "authenticity_reason": "主体是现场报告和车辆体验，无推广内容"
+     "authenticity_reason": "现场亲历报道加玩梗与外观描述，无购买导流；正文截断仅据可见部分"
     }
    ],
    "opinion_count": 5

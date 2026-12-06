@@ -19,6 +19,13 @@
 
   // ---------- 通用小工具 ----------
   const num = n => (n == null ? "—" : Number(n).toLocaleString("zh-CN"));
+  // 缺失 ≠ 0：整组接口都没返回赞同 → 后端给 null，这里印「—」而不是 0；
+  // 部分未返回 → 印已知之和并注明还有几条未返回，不把「只统计到一部分」说成「全部」。
+  const upTxt = o => {
+    const t = o ? o.upvotes_total : null, miss = (o && o.upvotes_missing) || 0;
+    if (t == null) return miss ? "—（" + miss + " 条未返回）" : "—";
+    return num(t) + (miss ? "（另 " + miss + " 条未返回）" : "");
+  };
   const pct = v => (v == null ? "—" : Math.round(v * 100) + "%");
   const f1 = v => (v == null ? "—" : Number(v).toFixed(1));
   const scoreTxt = v => (v == null ? "无数据" : Math.round(v) + " 分");
@@ -356,7 +363,7 @@
     const top = (ev.top_quotes || [])[0];
     const L = ["关于「" + (ev.name || ev.key) + "」的官方回应", ""];
     L.push("我们已逐条读完知乎上 " + num(ev.mention_count) + " 条相关讨论（负面 " + num(ev.negative_count) +
-      " 条，累计赞同 " + num(ev.upvotes_total) + "，影响力加权负面占比 " + pct(ev.weighted_negative_ratio) + "），不删帖、不控评、不回避。");
+      " 条，累计赞同 " + upTxt(ev) + "，影响力加权负面占比 " + pct(ev.weighted_negative_ratio) + "），不删帖、不控评、不回避。");
     if (top) {
       L.push("", "其中最高赞的一条来自 @" + (top.author || "未返回") + "（▲" + num(top.upvotes) + "）：「" +
         clip(top.content, 110) + "」——这也是本次回应必须先答的问题。");
@@ -387,7 +394,7 @@
 
     const body = E("div", "in-ev-body");
     const nums = E("div", "in-ev-nums");
-    [["提及数", num(ev.mention_count), ""], ["累计赞同", num(ev.upvotes_total), ""],
+    [["提及数", num(ev.mention_count), ""], ["累计赞同", upTxt(ev), ""],
      ["影响力", f1(ev.influence), ""], ["加权负面", pct(ev.weighted_negative_ratio), "neg"]].forEach(([l, v, c]) => {
       const b = E("div", "in-num"); b.append(E("div", "in-num-v " + c, v), E("div", "in-num-l", l)); nums.append(b);
     });
@@ -492,7 +499,7 @@
       stc.append(sb); tr.append(stc); ovStatus[ev.key] = sb;
       tr.onclick = () => locate(i);
       bindTip(tr, () => [ev.name || ev.key, "点击定位并展开完整详情",
-        "负面 " + num(ev.negative_count) + " 条 · 累计赞同 " + num(ev.upvotes_total)]);
+        "负面 " + num(ev.negative_count) + " 条 · 累计赞同 " + upTxt(ev)]);
       tb.append(tr);
     });
     tbl.append(tb); sc.append(tbl); ov.append(sc); host.append(ov);
@@ -764,7 +771,7 @@
     lab.append(riskBadge(df.severity || "low"), E("span", "in-sev-n", String(Math.round(sv))));
     w.append(track, lab);
     bindTip(w, () => [(df.dimension || "—") + " · 严重度 " + Math.round(sv) + "/100",
-      "影响力 " + f1(df.influence) + " · 累计赞同 " + num(df.upvotes_total) + " · " + num(df.count) + " 条"]);
+      "影响力 " + f1(df.influence) + " · 累计赞同 " + upTxt(df) + " · " + num(df.count) + " 条"]);
     return w;
   }
   function reproBox(df, C) {
@@ -790,7 +797,7 @@
     const tb = E("tbody");
     defects.forEach(df => {
       const tr = E("tr", "in-row");
-      tr.append(E("td", null, df.dimension || "—"), E("td", null, num(df.count)), E("td", null, num(df.upvotes_total)));
+      tr.append(E("td", null, df.dimension || "—"), E("td", null, num(df.count)), E("td", null, upTxt(df)));
       const st = E("td"); st.append(sevBar(df)); tr.append(st);
       const mt = E("td"), tags = E("div", "in-tags");
       (df.models || []).forEach(m => tags.append(E("span", "in-tag", m)));
@@ -814,7 +821,7 @@
     requests.forEach(r => {
       const row = E("div", "in-req");
       const h = E("div", "in-req-h");
-      h.append(E("span", "in-req-t", r.theme || "—"), E("span", "in-req-n", num(r.count) + " 条呼声"), E("span", "mention-up", "▲ " + num(r.upvotes_total)));
+      h.append(E("span", "in-req-t", r.theme || "—"), E("span", "in-req-n", num(r.count) + " 条呼声"), E("span", "mention-up", "▲ " + upTxt(r)));
       row.append(h);
       if (r.quote) row.append(quoteRow(typeof r.quote === "string" ? { content: r.quote } : r.quote, C));
       c.append(row);
@@ -886,7 +893,7 @@
 
     const nums = E("div", "in-kol-nums");
     const cell = (l, v, cls) => { const b = E("div", "in-kn"); b.append(E("div", "in-kn-v " + (cls || ""), v), E("div", "in-kn-l", l)); return b; };
-    nums.append(cell("发文", num(k.posts)), cell("累计赞同", num(k.upvotes_total)), cell("影响力", f1(k.influence)));
+    nums.append(cell("发文", num(k.posts)), cell("累计赞同", upTxt(k)), cell("影响力", f1(k.influence)));
     const av = k.avg_sentiment;
     const tone = av == null ? "" : (av > 0.1 ? "in-pos" : av < -0.1 ? "in-neg" : "in-neu");
     nums.append(cell("平均情感", av == null ? "—" : (av > 0 ? "+" : "") + Number(av).toFixed(2), tone));

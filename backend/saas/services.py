@@ -49,7 +49,16 @@ _ANALYZE_SYS = """你是企业舆情分析引擎。判断一条知乎内容对�
 真实性判据见下方完整 rubric。**authenticity 只填你的初判，最终档位由下游代码按 ad_ratio 阈值复核**；
 你的首要任务是把 ad_ratio 估准、把 ad_evidence 摘准（必须是正文连续子串）。
 
-""" + AUTH.RUBRIC
+""" + AUTH.RUBRIC + """
+
+输出要求（最高优先级，覆盖上面的篇幅倾向）：必须返回 JSON 模板里的**全部字段**，一个都不能少。
+sentiment / sentiment_score / risk_level / risk_reason / topics 与真实性判定**同等重要**，
+不得因为真实性 rubric 篇幅长就只回答真实性那几项。
+目标品牌不是真实品牌时（例如「全网热榜」），情感按**内容自身的情绪倾向**判，
+不要因此返回 null、省略字段或只输出 authenticity 相关键。
+risk_reason 无风险时给空串（不要省略键），topics 给内容主题（至少 1 个）。
+缺任何一个键都会被判为分析失败、该条内容被直接丢弃。
+"""
 
 
 def analyze_mention(text: str, brand: str, competitors: list, upvotes, cfg: LLMConfig) -> dict:
@@ -66,10 +75,36 @@ def analyze_mention(text: str, brand: str, competitors: list, upvotes, cfg: LLMC
     j = AUTH.parse(r, body)
     if not j["ok"]:
         raise LLMError(f"真实性判定无效：{j['error']}")
+    # 情感/风险/主题**必须与真实性同等严格**：原来这五项走 r.get(key, 默认值)，
+    # 模型少返回一个键就静默变成 neutral / 0.0 / low / "" / []，
+    # 上层还把它当「已分析」落库并渲染徽标 —— 正是本项目红线禁止的「填默认值冒充已分析」。
+    # 实测踩过：随包热榜 150 条**全部**恰好等于这五个默认值（品牌 2959 条同函数同提示词
+    # 却给出 58 种分值、topics 仅 3 条为空），只有走 AUTH.parse 校验的真实性是真实判定。
+    # 注意区分「键缺失」与「值为空」：risk_reason 空串、topics 空列表都是**合法**判定结果
+    # （品牌语料 52% 的 risk_reason 为空），只有**键不存在或类型/枚举不对**才算没判。
+    _need = {
+        "sentiment": ("positive", "negative", "neutral"),
+        "risk_level": ("low", "medium", "high", "critical"),
+    }
+    for k, allowed in _need.items():
+        if r.get(k) not in allowed:
+            raise LLMError(f"情感/风险判定缺失或非法：{k}={r.get(k)!r}")
+    if "sentiment_score" not in r:
+        raise LLMError("情感判定缺失：sentiment_score 未返回")
+    try:
+        score = float(r["sentiment_score"])
+    except (TypeError, ValueError):
+        raise LLMError(f"情感判定非法：sentiment_score={r['sentiment_score']!r}")
+    if not -1.0 <= score <= 1.0:
+        raise LLMError(f"情感判定越界：sentiment_score={score}")
+    if not isinstance(r.get("risk_reason"), str):
+        raise LLMError("风险判定缺失：risk_reason 未返回（空串合法，缺键不合法）")
+    if not isinstance(r.get("topics"), list):
+        raise LLMError("主题判定缺失：topics 未返回（空列表合法，缺键不合法）")
     return {
-        "sentiment": r.get("sentiment", "neutral"), "sentiment_score": float(r.get("sentiment_score", 0) or 0),
-        "risk_level": r.get("risk_level", "low"), "risk_reason": r.get("risk_reason", ""),
-        "topics": r.get("topics", [])[:5], "is_competitor": bool(r.get("is_competitor", False)),
+        "sentiment": r["sentiment"], "sentiment_score": score,
+        "risk_level": r["risk_level"], "risk_reason": r["risk_reason"],
+        "topics": r["topics"][:5], "is_competitor": bool(r.get("is_competitor", False)),
         "matched_brand": r.get("matched_brand", brand),
         "authenticity": j["final_label"],
         "ad_ratio": j["ad_ratio"], "ad_evidence": j["ad_evidence"],

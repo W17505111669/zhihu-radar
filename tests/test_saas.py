@@ -1006,8 +1006,15 @@ def fake_llm_cfg(monkeypatch):
     monkeypatch.setattr(routers, "_cfg", lambda: LLMConfig(api_key="test-key-not-real"))
 
 
-def test_intel_crisis_events_and_status(c):
-    """危机事件聚类：全部由 mentions.event_key 动态算；状态可流转且租户隔离。"""
+def test_intel_crisis_events_and_status(c, fiction_serving):
+    """危机事件聚类：全部由 mentions.event_key 动态算；状态可流转且租户隔离。
+
+    **必须挂 fiction_serving**：下面「聚类数 == 库里该 key 的真实行数」是全仓唯一一处
+    与 DB 的外部对账，它只有在存在显式 event_key 时才有样本。真实语料 event_key 条条为空
+    （接口不提供），不挂夹具时 keys 是空集 → `if k in keys` 恒不成立 → 对账**从不执行**，
+    上面那句 `e["key"] in keys or startswith("evt_auto_")` 也退化成恒真。
+    真实语料的自动归簇路径另由 test_v24_real_demo 的 evt_auto_ 契约守。
+    """
     H, oid, _ = _intel_org(c, "b1e0e00000001")
     d = c.get("/api/v1/intelligence/events", headers=H).json()
     assert d["ok"] and d["total_mentions"] >= 80
@@ -1069,8 +1076,12 @@ def test_intel_battlecard_dynamic(c):
             assert v is None or 0 <= v <= 100
         if dim["us_score"] is not None and dim["rival_score"] is not None:
             assert abs(dim["gap"] - (dim["us_score"] - dim["rival_score"])) < 0.2
-        if dim["us_mentions"] == 0:
-            assert dim["us_score"] is None, "无提及不得编造分数"
+        # 原写法 `if dim["us_mentions"] == 0:` 恒不成立：入选维度必有我方提及，
+        # 且 _brand_local(fallback_global=True) 会退回全文分句 → u 恒非空。
+        # 改成双向等价，「有提及必须出分」这一侧每个维度都在跑，不再是死守卫。
+        # 「无提及不得编造分数」那一侧由 test_v24 的 _brand_local 空输入用例直接守。
+        assert (dim["us_score"] is None) == (dim["us_mentions"] == 0), \
+            "无提及不得编造分数，有提及必须出分"
         if dim["us_evidence"]:
             assert dim["us_evidence"]["content"] and dim["us_evidence"]["mention_id"]
     assert isinstance(d["advantages"], list) and isinstance(d["weaknesses"], list)
@@ -2122,18 +2133,19 @@ def test_heavy_endpoints_payload_under_120kb(c, v12_demo):
             body = r.json()[body_key]
             # 热榜广场的答主榜诚实为空：question_answers 不返回作者，不能造一个假答主凑数。
             # 该例外必须带显式披露，否则空榜就是静默失真。
-            if key == "hot_plaza" and body_key == "events":
-                # 热榜观点多为中性，无负面 → 聚不出危机事件。必须证明库内确实没有负面，
-                # 而不是瘦身把事件删了。
+            # 热榜广场的例外**只在真的为空时**成立。原来这三条是无条件豁免 + continue，
+            # 写于「热榜观点全中性」的旧快照；情感重判后热榜有 53 条负面、能聚出危机与 VOC，
+            # 无条件豁免会把「有数据」误判成「必须没数据」，还顺带跳过了下面的非空校验。
+            # 改为空才豁免：非空时落到通用 assert body，判据反而更严。
+            if key == "hot_plaza" and body_key == "events" and not body:
+                # 空事件必须证明库内确实没有负面，而不是瘦身把事件删了。
                 neg = c.get("/api/v1/mentions?sentiment=negative&limit=1", headers=H).json()["total"]
                 assert neg == 0, f"热榜事件为空但库内有 {neg} 条负面，属静默失真"
                 continue
-            if key == "hot_plaza" and body_key == "defects":
-                # 热榜观点多为中性，无负面 → VOC 缺陷归纳诚实为空。
-                # 必须证明是「真的没有负面」而不是「瘦身把数据删了」。
+            if key == "hot_plaza" and body_key == "defects" and not body:
                 assert r.json().get("total_negative", 0) == 0, "热榜 VOC 为空但库内有负面，属静默失真"
                 continue
-            if key == "hot_plaza" and body_key == "kols":
+            if key == "hot_plaza" and body_key == "kols" and not body:
                 assert r.json().get("authors_unreturned", 0) > 0 and r.json().get("authors_unreturned_note"),                     "热榜广场答主榜为空时必须披露「接口未返回作者」的条数与原因"
                 continue
             assert body, f"{key} {p} 返回空 {body_key}，瘦身不得以删数据充数"

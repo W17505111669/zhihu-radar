@@ -336,7 +336,18 @@ def test_kols_payload_within_budget(c):
     r = c.get("/api/v1/intelligence/kols", headers=H)
     assert len(r.content) < 98304, f"KOL 默认响应 {len(r.content)} B 撞穿 96 KB 闸门"
     tm = r.json()["kols"][0]["top_mention"]
-    assert len(tm.get("ad_evidence") or []) <= 3, "卡面证据应只保留 authTip 实际消费的量"
+    # _ev_top **无条件** pop 掉 ad_evidence / authenticity_reason（体积闸门），
+    # 所以原来那句 `len(tm.get("ad_evidence") or []) <= 3` 恒真、一次没验到裁剪。
+    # 卡面守「确实剥掉了」；3×60 的裁剪在 post_meta 那条路径上是活的，去危机证据行上验。
+    assert "ad_evidence" not in tm and "authenticity_reason" not in tm, \
+        "KOL 卡面不该带证据数组与判定理由，会撞穿体积闸门"
+    ev = c.get("/api/v1/intelligence/events", headers=H).json()["events"]
+    quotes = [q for e in ev for q in (e.get("top_quotes") or [])]
+    assert quotes, "危机证据行为空，裁剪闸门失去样本"
+    assert all(len(q.get("ad_evidence") or []) <= 3 for q in quotes), "证据数组必须截到 3 条"
+    evs = [s for q in quotes for s in (q.get("ad_evidence") or [])]
+    assert evs, "危机证据行不带任何推广证据，3×60 裁剪无从验证（闸门会退化成恒真）"
+    assert all(len(s) <= 60 for s in evs), "单条证据必须截到 60 字（57+…）"
 
 
 def test_voc_dimension_keywords_stay_industry_specific(c):
@@ -457,3 +468,124 @@ def test_full_opinion_lookup_keys_on_content_token_not_null_author():
     # 主键必须排在作者兜底之前
     if "x.author === o.author" in code:
         assert code.index("x.external_id") < code.index("x.author === o.author")
+
+
+# ---------------- ⑪ 补上换源后失去样本的三个守卫 ----------------
+# 真实 hot_list 不返回 heat、真实语料 event_key 条条为空、入选维度必有我方提及 ——
+# 三处旧断言因此恒真（守卫在，样本没了）。下面用**已知值**把样本补回来，
+# 而不是把断言放宽。
+
+def test_heat_desc_order_with_known_values(c):
+    """热度倒序 + 跨页整体倒序：真实热榜 heat 全 NULL，`known == sorted(known)` 恒真。
+
+    这里往同一组织注入已知 heat，让排序断言真的有样本；
+    NULL 在 SQLite DESC 下排最后，兜底键 id 升序保证分页不漂。
+    """
+    from backend.saas.database import SessionLocal
+    from backend.saas.models import HotTopic
+    H, d = _demo(c, "b240000000018")
+    oid = int(H["X-Org-Id"])
+    db = SessionLocal()
+    try:
+        db.query(HotTopic).filter(HotTopic.org_id == oid).delete()
+        for i, h in enumerate([100, None, 500, None, 300]):
+            db.add(HotTopic(org_id=oid, title=f"[排序样本] {i}", category="知乎热榜",
+                            heat=h, polarization=None, summary="", url=None,
+                            related_brands=[], opinions=[], is_demo=False))
+        db.commit()
+    finally:
+        db.close()
+    items = c.get("/api/v1/hot-topics?limit=100", headers=H).json()["items"]
+    assert [t["heat"] for t in items] == [500, 300, 100, None, None], "热度必须倒序、NULL 排最后"
+    a = c.get("/api/v1/hot-topics?limit=2&offset=0", headers=H).json()["items"]
+    b = c.get("/api/v1/hot-topics?limit=2&offset=2", headers=H).json()["items"]
+    assert [t["heat"] for t in a + b] == [500, 300, 100, None], "跨页必须整体倒序"
+    assert {t["id"] for t in a}.isdisjoint({t["id"] for t in b}), "翻页出现重复话题"
+
+
+def test_real_corpus_events_are_all_auto_clustered(c):
+    """真实语料 event_key 条条为空 → 事件只能是 evt_auto_ 自动归簇，不得凭空造显式事件键。
+
+    这条补的是 test_saas 那处外部对账在真实语料上失去样本后的缺口：
+    对账本身改挂 fiction_serving（虚构档案才有显式 key），真实路径在这里守。
+    """
+    H, d = _demo(c, "b240000000019")
+    j = c.get("/api/v1/intelligence/events", headers=H).json()
+    evs = j["events"]
+    assert evs, "真实语料应能按主题自动归簇出危机事件"
+    assert all(e["key"].startswith("evt_auto_") for e in evs), \
+        "真实语料没有 event_key，出现非 evt_auto_ 键就是凭空造的"
+    assert all(1 <= e["mention_count"] <= j["total_mentions"] for e in evs)
+    assert sum(e["mention_count"] for e in evs) <= j["total_mentions"], "聚类总数不得超过库内提及"
+
+
+def test_brand_local_never_scores_without_mentions():
+    """「无提及不得编造分数」的直接守卫。
+
+    battlecard 里 `if dim["us_mentions"] == 0` 恒不成立（入选维度必有我方提及，
+    且 fallback_global=True 会退回全文分句），那条守卫在端点层永远跑不到。
+    这里直接对打分函数喂空输入，两种分母口径都必须不出分。
+    """
+    from backend.saas.intelligence import _brand_local
+    for fb in (True, False):
+        sc, rows = _brand_local([], "大疆", fallback_global=fb)
+        assert sc is None, f"fallback_global={fb} 时无提及仍出了分"
+        assert rows == []
+
+
+# ---------------- ⑫ 情感/风险/主题不得由代码默认值冒充已分析 ----------------
+# 实测踩过：随包热榜 150 条 sentiment 全 neutral、score 全 0.0、risk 全 low、
+# risk_reason 全空、topics 全空 —— 恰好等于 analyze_mention 里五个 r.get 的默认值。
+# 原始响应只有 authenticity 四键（rubric 篇幅压倒了其余指令），其余五项被静默填默认。
+# 品牌 2959 条同函数却给出 58 种分值、topics 仅 3 条为空，对照即证。
+
+def test_analyze_mention_rejects_missing_judgment_fields(monkeypatch):
+    from backend.saas import services as S
+    from backend.llm import LLMError, LLMConfig
+    base = {"ad_ratio": 0.0, "ad_evidence": [], "authenticity": "real_user",
+            "authenticity_reason": "无推广内容"}
+    full = {**base, "sentiment": "negative", "sentiment_score": -0.5,
+            "risk_level": "medium", "risk_reason": "", "topics": []}
+    cfg = LLMConfig(api_key="x", base_url="https://example.invalid/v1", model="m")
+    monkeypatch.setattr(S, "chat_json", lambda *a, **k: dict(full))
+    out = S.analyze_mention("正文", "品牌", [], None, cfg)
+    # 「值为空」是合法判定结果，不得误伤：空 risk_reason / 空 topics 必须放行
+    assert out["sentiment"] == "negative" and out["risk_reason"] == "" and out["topics"] == []
+    # 「键缺失」才是没判：逐项抽掉都必须响亮失败，绝不回落默认值
+    for k in ("sentiment", "sentiment_score", "risk_level", "risk_reason", "topics"):
+        bad = {kk: vv for kk, vv in full.items() if kk != k}
+        monkeypatch.setattr(S, "chat_json", lambda *a, _b=bad, **kw: dict(_b))
+        with pytest.raises(LLMError):
+            S.analyze_mention("正文", "品牌", [], None, cfg)
+
+
+def test_hot_opinion_labels_are_not_code_defaults():
+    """随包热榜的情感/风险/主题必须是判出来的，不是填出来的。"""
+    import json
+    doc = json.loads((ROOT / "backend/saas/real_hot.json").read_text(encoding="utf-8"))
+    ops = [o for t in doc["topics"] for o in t["opinions"]]
+    assert ops, "随包热榜观点为空"
+    assert len({o["sentiment_score"] for o in ops}) > 1, \
+        "全部 sentiment_score 相同（0.0）＝ analyze_mention 的默认值，不是判定"
+    assert any(o["sentiment"] != "neutral" for o in ops), "150 条真实回答不可能全中性"
+    assert any((o.get("risk_reason") or "").strip() for o in ops), "风险理由全空＝默认值"
+    with_topics = sum(1 for o in ops if o.get("topics"))
+    assert with_topics >= len(ops) * 0.8, f"仅 {with_topics}/{len(ops)} 条有主题，疑似默认空列表"
+
+
+def test_hot_crisis_quotes_never_render_missing_upvotes_as_zero(c):
+    """热榜观点进入危机/VOC 证据行后，缺失赞同必须仍是 null，不得零填。
+
+    重判前热榜 150 条全中性、无主题 → 结构性进不了 crisis/VOC，这个缺陷是**休眠**的；
+    情感判对之后（53 条负面 + 主题齐全）它们真的进了证据行，
+    `int(m.upvotes or 0)` 于是把「接口未返回」渲染成「▲ 0」——缺失冒充 0。
+    前端 intel.js 的 `q.upvotes != null` 守卫只有拿到 null 才生效。
+    """
+    H, d = _demo(c, "b240000000020")
+    HH = _hot_org(H, d)
+    c.get("/api/v1/mentions?limit=1", headers=HH)
+    ev = c.get("/api/v1/intelligence/events", headers=HH).json()["events"]
+    quotes = [q for e in ev for q in (e.get("top_quotes") or [])]
+    assert quotes, "热榜已能自动归簇，证据行不该为空（为空则本闸门失去样本）"
+    assert all(q["upvotes"] is None for q in quotes), \
+        "question_answers 不返回赞同，证据行必须保持 null，绝不零填"

@@ -154,6 +154,12 @@ textarea.inp{resize:vertical;min-height:80px}
 /* 真实/虚构边界说明：评委点按钮之前就要看到，字号小但不隐藏 */
 .judge-note{margin:10px 0 2px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;
   background:#fbfcff;color:var(--ink-2);font-size:11.5px;line-height:1.65}
+.judge-note-lead{color:var(--ink-2)}
+.judge-note-toggle{display:block;margin-top:5px;padding:2px 0;background:none;border:0;
+  font:inherit;font-size:11.5px;color:#7c4dff;cursor:pointer;text-align:left}
+.judge-note-toggle:hover{text-decoration:underline}
+.judge-note-detail{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+@media(max-width:560px){.judge-note-toggle{min-height:32px;padding:6px 0}}
 .judge-entry .btn.sec{margin-top:9px}
 
 /* ===== 导航：王炸 C 位 + 底部分组 ===== */

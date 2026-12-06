@@ -35,6 +35,11 @@ ADD = [
     # V24 换源后 seed_corpus.REAL_HOT_PATH 硬读它；缺了 serve_hot_topics 会静默回退虚构话题，
     # 公开仓与提交包都会「代码在、数据不在」。build_package.py:24 现已收录，这里保留做双保险。
     "backend/saas/real_hot.json",
+    # 提交前事实核查（2026-12-06 18:2x）查出的两处「文档引用了、交付物里没有」：
+    # README:409 / 数据真实性说明:276 / 提交说明:804 都把这份 74 条硬耦合审计当留证引用，
+    # 提交说明:208 把热榜装配器列为可复算管线的一环。评委按路径去翻会扑空 → 留证等于不存在。
+    "docs/审计_演示转真实语料耦合清单.md",
+    "scripts/assemble_real_hot.py",
 ]
 # 审计后剔除的（docs/公网上线手册.md 原有本机网络/主目录指纹，已就地脱敏，故保留：
 # 它是有价值的部署工程记录，且 scripts/build_package.py 的 INCLUDE 点名了它，排除会留死指针）

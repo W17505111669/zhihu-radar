@@ -36,7 +36,11 @@ def test_landing_primary_button_is_real_and_boundary_visible():
     assert 'const realBtn = E("button", "btn block judge-btn"' in t, "真实入口必须占 C 位 judge-btn"
     assert 'const demoBtn = E("button", "btn sec block"' in t, "演示入口必须降为次级"
     i = t.index("demoWrap.append(realBtn")
-    assert t[i:i + 120].index("realBtn") < t[i:i + 120].index("demoBtn"), "真实按钮必须排在演示按钮之前"
+    # 从**实参列表**里比顺序：原写法 t[i:i+120].index("realBtn") 的切片自身以
+    # "demoWrap.append(realBtn" 开头，index 恒返回 16，顺序比较恒真。
+    args = t[i + len("demoWrap.append("):]
+    args = args[:args.index(")")]
+    assert args.index("realBtn") < args.index("demoBtn"), "真实按钮必须排在演示按钮之前"
     assert "原创虚构" not in t and "url 一律留空" not in t, "换源后登录页不得再宣称演示入口是虚构语料"
     assert "都是知乎官方开放接口采集的真实历史快照" in t, "必须点明两个入口都是真实采集"
     assert "真实知乎语料" in t, "演示按钮文案必须写明装的是真实语料"

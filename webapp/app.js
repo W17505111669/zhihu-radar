@@ -96,14 +96,28 @@ const App = {
       }
       catch (e) { realErr.textContent = e.message; gate(false); realBtn.textContent = REAL_LABEL; }
     };
-    // 顺序即优先级：真实语料快照在 C 位，全功能演示次级；边界说明紧跟其后，评委点之前就能看到。
-    const boundary = E("div", "judge-note",
+    // 顺序即优先级：真实语料快照在 C 位，全功能演示次级。
+    // 首屏不再摆一整块密集小字免责声明——那读起来像合规页，不像商业产品。
+    // 但诚实性不删：常驻一行说清最要紧的两件事（内容真实 / 标签是模型判定），
+    // 三处字段级边界收进展开。它们在各自页面本来就有徽标与「未返回」标注，
+    // 首屏再全文重复一遍是冗余，不是诚实。
+    const boundary = E("div", "judge-note");
+    boundary.append(E("div", "judge-note-lead",
+      "内容为知乎官方开放接口采集的真实历史快照，每条带真实原帖链接；情感 / 风险 / 真实性徽标为大模型判定，非知乎官方标记。"));
+    const bMore = E("button", "judge-note-toggle", "两个入口的差别与三处数据边界 ▾");
+    bMore.type = "button";
+    const bDetail = E("div", "judge-note-detail hidden",
       "两个入口的内容都是知乎官方开放接口采集的真实历史快照，每条带真实原帖链接与真实赞同。" +
       "「真实语料」= 单组织 8 个品牌监控的纯快照，不含预置告警/简报；" +
       "「全功能演示」= 同一份真实语料拆成 9 个产业空间，另带预置告警、决策简报与红蓝对抗，便于一次看全产品能力。" +
       "如实说明三处边界：热榜是 30 条真实官方榜单，接口未返回热度与极化度，界面标「未返回」；" +
       "热榜观点是接口提供的回答摘要（非全文），未返回作者与赞同数；" +
       "预置简报正文是模板草稿、不是大模型输出，情感/风险/真实性徽标均为大模型判定，非知乎官方标记。");
+    bMore.onclick = () => {
+      const closed = bDetail.classList.toggle("hidden");
+      bMore.textContent = closed ? "两个入口的差别与三处数据边界 ▾" : "收起数据边界 ▴";
+    };
+    boundary.append(bMore, bDetail);
     demoWrap.append(realBtn, realErr, demoBtn, demoErr, boundary,
                     E("div", "judge-div", "— 或用账号登录 / 注册 —"));
     form.append(demoWrap);

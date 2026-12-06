@@ -49,10 +49,17 @@ def test_timer_and_mode_go_through_diff_api():
 
 
 def test_readback_gate_is_after_the_submit():
-    """顺序必须在**代码**里成立，不能靠 docstring 里的同名词自证。"""
+    """顺序必须在**代码**里成立，不能靠 docstring 里的同名词自证。
+
+    锚点也不能落在 helper 定义上：`"SubmitServerConfigChangeDiff", "-e"` 全文只出现 1 次，
+    在 `def submit_diff()` 里，而它定义在 main() **之前** —— 拿它当提交点，
+    `submit < gate` 就退化成「函数定义顺序」自证，把读回块整段挪到提交之前也不会红。
+    真正的提交点是 main() 里的 `submit_diff(...)` 调用。
+    """
     t = _code(SPEC)
-    submit = t.index('"SubmitServerConfigChangeDiff", "-e"')
-    gate = t.index("读回不一致")
+    m = t.index("def main(")
+    submit = t.index("submit_diff(", m)
+    gate = t.index("读回不一致", m)
     assert submit < gate, "读回核验必须在提交之后"
     between = t[submit:gate]
     assert "read_cfg(" in between, "核验必须重新读线上配置，不能拿本地期望自证"

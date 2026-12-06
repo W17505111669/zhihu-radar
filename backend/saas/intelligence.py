@@ -263,8 +263,34 @@ def _dims_of(m: Mention) -> list[str]:
     return [k for k, _n, kws in _DIMENSIONS if any(kw in h for kw in kws)]
 
 
-def _upvotes(ms: list[Mention]) -> int:
-    return sum(int(m.upvotes or 0) for m in ms)
+def _upvotes(ms: list[Mention]):
+    """已知赞同之和；**全部未知时返回 None，绝不返回 0**。
+
+    0 的语义是「这些内容一条赞都没有」，None 是「接口没返回赞同数」。
+    热榜 question_answers 150/150 不返回赞同，旧写法 sum(int(m.upvotes or 0))
+    把它们全零填，事件卡于是印「累计赞同 0」——缺失冒充 0，本项目红线。
+    部分已知时返回已知之和，另由 upvotes_missing 告诉前端还有几条未返回，
+    不把「只统计到一部分」说成「全部」。
+    """
+    vals = [int(m.upvotes) for m in ms if m.upvotes is not None]
+    return sum(vals) if vals else None
+
+
+def _upvotes_missing(ms: list[Mention]) -> int:
+    return sum(1 for m in ms if m.upvotes is None)
+
+
+def _up_txt(v) -> str:
+    """导出用：None 印「—」，不印 0 也不印 None。"""
+    return "—" if v is None else str(v)
+
+
+def _with_up_missing(d: dict, ms: list[Mention]) -> dict:
+    """只在真有缺失时发键（沿用本文件「空值不发键」的体积约定）。"""
+    n = _upvotes_missing(ms)
+    if n:
+        d["upvotes_missing"] = n
+    return d
 
 
 def _influence(ms: list[Mention]) -> float:
@@ -454,19 +480,19 @@ def post_meta(m: Mention) -> dict:
 
 
 def _quote_full(m: Mention) -> dict:
-    return {"mention_id": m.id, "author": m.author or "", "upvotes": int(m.upvotes or 0),
+    return {"mention_id": m.id, "author": m.author or "", "upvotes": m.upvotes,
             "upvotes_text": _vt(m.upvotes), "content": m.content or "",
             "risk_level": m.risk_level, "url": m.url or None, "sentiment": m.sentiment, **post_meta(m)}
 
 
 def _ev5(m: Mention) -> dict:
-    return {"mention_id": m.id, "author": m.author or "", "upvotes": int(m.upvotes or 0),
+    return {"mention_id": m.id, "author": m.author or "", "upvotes": m.upvotes,
             "upvotes_text": _vt(m.upvotes),
             "content": m.content or "", "sentiment": m.sentiment, "url": m.url or None, **post_meta(m)}
 
 
 def _ev4(m: Mention) -> dict:
-    return {"mention_id": m.id, "author": m.author or "", "upvotes": int(m.upvotes or 0),
+    return {"mention_id": m.id, "author": m.author or "", "upvotes": m.upvotes,
             "upvotes_text": _vt(m.upvotes),
             "content": m.content or "", "url": m.url or None, "sentiment": m.sentiment, **post_meta(m)}
 
@@ -488,7 +514,7 @@ def _ev_top(m: Mention) -> dict:
     if (meta.get("authenticity") in ("", "real_user", None)) and not meta.get("has_ad_component"):
         for k in ("authenticity", "ad_ratio", "has_ad_component"):
             meta.pop(k, None)
-    return {"mention_id": m.id, "author": m.author or "", "content": m.content or "", "upvotes": int(m.upvotes or 0),
+    return {"mention_id": m.id, "author": m.author or "", "content": m.content or "", "upvotes": m.upvotes,
             "upvotes_text": _vt(m.upvotes),
             "sentiment": m.sentiment, "risk_level": m.risk_level, "url": m.url or None, **meta}
 
@@ -675,7 +701,7 @@ def crisis_events(db: Session, org: Organization, monitor_id: Optional[int] = No
 
         _brands = Counter((getattr(m, "matched_brand", None) or "").strip() for m in group)
         _brand = _brands.most_common(1)[0][0] if _brands else ""
-        events.append({
+        events.append(_with_up_missing({
             "key": key, "name": name, "mention_count": len(group), "negative_count": len(neg),
             "upvotes_total": _upvotes(group), "influence": _influence(group),
             "weighted_negative_ratio": round(wneg / wtot, 3) if wtot else 0.0,
@@ -689,7 +715,7 @@ def crisis_events(db: Session, org: Organization, monitor_id: Optional[int] = No
             "topics": [t for t, _ in tc.most_common(8)],
             "top_quotes": [_quote_full(m) for m in prio[:3]], "question_url": qurl,
             "timeline": timeline, "_alt": alt,
-        })
+        }, group))
 
     # 撞名消歧：同一对标签被多个事件共用时，先挂品牌（真实语料 8品牌同库，
     # 「新品发布」这种主题每个品牌都有，不挂品牌评委根本分不清是谁的危机），
@@ -1119,13 +1145,13 @@ def voc(db: Session, org: Organization, *, ms: Optional[list[Mention]] = None,
         wsum = sum(influence_weight(m.upvotes) for m in cluster) or 1.0
         ss = sum(influence_weight(m.upvotes) * _SEVERITY_WEIGHT.get(m.risk_level, 20.0) for m in cluster) / wsum
         ordered = sorted(cluster, key=lambda m: -int(m.upvotes or 0))
-        defects.append({
+        defects.append(_with_up_missing({
             "dimension": n, "count": len(cluster), "upvotes_total": _upvotes(cluster), "influence": _influence(cluster),
             "severity": _top_risk(cluster), "severity_score": round(ss, 1),
             "models": [] if no_device else _extract_models(ordered, own, cache=mhits),
             "firmwares": _extract_firmwares(ordered, cache=fhits),
             "repro": _ev4(ordered[0]), "samples": [_ev4(m) for m in ordered[:3]],
-        })
+        }, cluster))
     defects.sort(key=lambda d: -(d["severity_score"] * d["influence"]))
     # 物性闸门：分类学有 25 个跨行业标签，低频命中多半是关键词碰撞而非真实缺陷类别
     # （霸王茶姬的加盟合同「保底」被算进「抽卡与概率」、门店取证「拍摄」被算进「影像画质」）。
@@ -1140,9 +1166,11 @@ def voc(db: Session, org: Organization, *, ms: Optional[list[Mention]] = None,
         if m.sentiment in ("positive", "neutral") and _DEMAND_RE.search(m.content or ""):
             for t in (m.topics or []):
                 theme_map[t].append(m)
-    requests = [{"theme": t, "count": len(g), "upvotes_total": _upvotes(g), "quote": _ev4(_hi_up(g))}
+    requests = [_with_up_missing({"theme": t, "count": len(g), "upvotes_total": _upvotes(g), "quote": _ev4(_hi_up(g))}, g)
                 for t, g in theme_map.items()]
-    requests.sort(key=lambda r: -r["upvotes_total"])
+    # upvotes_total 现在可能是 None（整组接口都没返回赞同）：排序键必须容 None，
+    # 否则 -None 直接 TypeError。未知排在最后，不当成 0 也不当成高赞。
+    requests.sort(key=lambda r: -(r["upvotes_total"] or 0))
 
     return {"ok": True, "defects": defects, "requests": requests[:8],
             "total_negative": len(negs), "total_mentions": len(ms), **source_mix(ms)}
@@ -1166,7 +1194,7 @@ def voc_markdown(db: Session, org: Organization, *, ms: Optional[list[Mention]] 
         fws = " / ".join(df["firmwares"]) or "—"
         lines += [f"### [{pr}] {df['dimension']}", "",
                   "| 提及数 | 累计赞同 | 严重度 | 涉及型号 | 固件版本 |", "| --- | --- | --- | --- | --- |",
-                  f"| {df['count']} | {df['upvotes_total']} | {df['severity']}（{df['severity_score']}） | {models} | {fws} |", ""]
+                  f"| {df['count']} | {_up_txt(df['upvotes_total'])} | {df['severity']}（{df['severity_score']}） | {models} | {fws} |", ""]
         rp = df["repro"]
         lines.append(f"> 典型复现原文（知乎 @{rp['author']} · ▲{rp.get('upvotes_text', rp['upvotes'])}）：")
         lines += _blockquote(rp["content"])
@@ -1175,7 +1203,7 @@ def voc_markdown(db: Session, org: Organization, *, ms: Optional[list[Mention]] 
         lines += ["## 研发诉求（正向 / 中性提及挖掘）", ""]
         for r in d["requests"]:
             q = r["quote"]
-            lines.append(f"- **{r['theme']}**（{r['count']} 条 · ▲{r['upvotes_total']}）："
+            lines.append(f"- **{r['theme']}**（{r['count']} 条 · ▲{_up_txt(r['upvotes_total'])}）："
                          f"@{q['author']}「{(q['content'] or '')[:80]}…」(mention_id {q['mention_id']})")
     return "\n".join(lines)
 
@@ -1321,7 +1349,7 @@ def kol_markdown(db: Session, org: Organization, list_key: str, *,
             url = tm.get("url")
             src = f"[知乎原文]({url})" if url else "知乎原文（接口未返回链接）"
             lines += [f"### @{k['author']}",
-                      f"- 发文 {k['posts']} · 累计赞同 {k['upvotes_total']} · 平均情感 {k['avg_sentiment']:.2f} · 影响力 {k['influence']}"
+                      f"- 发文 {k['posts']} · 累计赞同 {_up_txt(k['upvotes_total'])} · 平均情感 {k['avg_sentiment']:.2f} · 影响力 {k['influence']}"
                       + (f" · 含推广成分 {k['ad_component_posts']}/{k['posts']} 篇（模型估比例，非事实认定）"
                          if k.get("ad_component_posts") else ""),
                       f"- 判定：{k['reason']}",

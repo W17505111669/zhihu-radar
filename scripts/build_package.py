@@ -56,6 +56,11 @@ INCLUDE = [
     ".github/workflows/ci.yml", "scripts/build_package.py", "scripts/eval_benchmark.py",
     "scripts/sync_zhihu_corpus.py", "scripts/check_param_regex.js", "scripts/measure_v12.py",
     "scripts/harvest_real_corpus.py", "scripts/recheck_evidence.py",
+    # 文档点名引用、必须随包：热榜装配管线（提交说明 §208 列的可复算五件套之一）
+    # 与 74 条硬耦合审计留证（README / 数据真实性说明 / 提交说明 三处引用）。
+    # 漏了它们＝文档引用了交付物里没有的东西，评委按图索骥会扑空。
+    "scripts/assemble_real_hot.py",
+    "docs/审计_演示转真实语料耦合清单.md",
     # 部署四件套：干净暂存目录构建 / 一键发布并核验 / 规格与定时扩缩容 / 公网评委视角验收
     "scripts/build_deploy_staging.py", "scripts/deploy_cloudrun.py",
     "scripts/set_cloudrun_spec.py", "scripts/verify_public.py",

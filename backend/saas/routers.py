@@ -141,6 +141,20 @@ def _lean_opinion(o: dict, cap: int = 200) -> dict:
     # 缺失 ≠ 0：真实热榜观点（question_answers）既不返回评论数、也没有评论楼，
     # 两者都不知道时投影 None → 前端印「未返回」，绝不拿 0 冒充「真的没人评论」。
     out["comment_count"] = _int0(cc) if cc is not None else (_int0(n_local) if n_local else None)
+    # 与 intelligence._ev_top 同一条规则：**只发前端真能渲染的量**。
+    # authBadges 对「真实用户且无推广标记」返回 []，authTip 根本不弹 ——
+    # 重判后热榜 148/150 是 real_user，比例/软标/判定理由在卡面上永远用不到，
+    # 却要给每条付 ~110 B（CJK 3 字节/字），实测把默认页从 95.7 KB 顶到 107.0 KB。
+    # **authenticity 本身必须留**：阵营推导与 lean 契约都按它区分水军/反串，
+    # 删了会让 topicCamps 把疑似软广当真实用户算进阵营（test_saas 的 lean 契约钉着）。
+    # 完整判定依据在「查看全文」回拉单话题详情时原样取回，不丢信息。
+    if (out.get("authenticity") in ("", "real_user", None)) and not out.get("has_ad_component"):
+        for k in ("ad_ratio", "has_ad_component", "authenticity_reason"):
+            out.pop(k, None)
+    # 空值键不下发：question_answers 不给 event_key，80 条空串也要付 ~1.2 KB。
+    # 只删「空字符串」，**绝不删 None** —— None 是「接口未返回」，前端要靠它印「未返回」。
+    for k in [k for k, v in out.items() if v == "" and k != "content"]:
+        out.pop(k, None)
     return out
 
 

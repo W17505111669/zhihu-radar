@@ -34,9 +34,25 @@
 
 ## 快速开始（本地）
 
+**Windows（PowerShell）**——出厂 Windows 的执行策略是 `Restricted`，直接 `.\run.ps1` 会被系统拒绝（报「因为在此系统上禁止运行脚本」），**这与本项目无关**。用下面这条绕过本次执行即可，不改系统设置：
+
 ```powershell
-.\run.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
+
+若源码包是从浏览器下载后解压的，文件带「来自 Internet」标记，可能仍被拦；先解除标记再跑：
+
+```powershell
+Unblock-File .\run.ps1
+```
+
+**Linux / macOS**：
+
+```bash
+bash run.sh
+```
+
+（仓内 `run.sh` 已置可执行位，`./run.sh` 同样可用；`bash run.sh` 不依赖执行位，最稳妥。）
 
 启动 `http://127.0.0.1:8000`，注册账号即可使用。API 文档：`http://127.0.0.1:8000/docs`（OpenAPI）。
 
@@ -78,7 +94,7 @@ backend/saas/          分层后端
   seed_corpus.json   虚构兜底档案（默认不启用）：9 大产业空间 · 2790 条原创虚构讨论（8 空间各 300 + 热榜广场 390）· 100 虚构话题，url 一律留空、corpus- 前缀
                      V12 懒加载：demo-login 只落库默认大疆 **375 条真实语料**，其余 8 空间首次访问时幂等补种
 backend/zhihu_api.py   真实知乎开放平台数据层（搜索/热榜/问题分页回答/推荐/额度/知识库）
-tests/                pytest（**390 项**，串行全绿（本机实测 75–81s，随负载浮动）；`pytest tests --collect-only -q` 可现算复核。test_saas 115 + test_quality 30 + v23_ui_async_guards 28 + v24_real_demo 26 + v24_submission_integrity 24 + v25_ui_completeness 24 + v17_channel_integrity 19 + v20_judge_plan_budget 14 + v22_authenticity_rubric 13 + v18_deploy_scaling 13 + v19_provenance_honesty 12 + v21_ui_completeness 10 + v16_real_primary 9 + v14_provenance 9 + v14_deploy 8 + v13_real_data 8 + v15_judge_account 7 + v13_filters 6 + v13_evidence 6 + v22_llm_gate_coverage 5 + v13_real_corpus 4）
+tests/                pytest（**396 项**，串行全绿；耗时随机器负载浮动，不印定值。**项数以 `pytest tests --collect-only -q` 末行现算为准**。test_saas 115 + v24_real_demo 32 + test_quality 30 + v23_ui_async_guards 28 + v25_ui_completeness 24 + v24_submission_integrity 24 + v17_channel_integrity 19 + v20_judge_plan_budget 14 + v22_authenticity_rubric 13 + v18_deploy_scaling 13 + v19_provenance_honesty 12 + v21_ui_completeness 10 + v16_real_primary 9 + v14_provenance 9 + v14_deploy 8 + v13_real_data 8 + v15_judge_account 7 + v13_filters 6 + v13_evidence 6 + v22_llm_gate_coverage 5 + v13_real_corpus 4）
 tests/test_saas.py     全站契约（115 项：认证/RBAC/多租户/配额/计费/全流程/邀请角色/报告归属/导出/热榜去重/影响力指数/真实性/机会雷达/红蓝二轮+真实管线/Webhook SSRF+端口路径/评委沙盒隔离/反幻觉加固/OAuth state/生产计费守卫/AI 接口配额/跨年分桶/智库规模质量+V11分层深度/热榜广场 API/九空间秒切/全域深采管线/危机聚类/Battlecard/VOC/KOL/RAG溯源/幽灵角标剔除/红蓝烈度+Round3+弹药包/HTML战报/机会长文/情报租户隔离/智库竞品子句覆盖/品牌别名与歧义排除/评论楼与画像合规/问题与答主下钻/跨产业维度契合/服务型品牌型号归属/**V12 跨空间总览/重端点体积闸门/懒加载足迹/详情带评论区**）
 tests/conftest.py      V12 用例隔离夹具：每个用例前清空全站与演示限流桶（TestClient 对端 IP 恒为 testclient，整套用例共用一个 60s 滑动窗口）
 scripts/eval_benchmark.py    可复现量化评测（影响力加权/反幻觉/红蓝二轮+并发/SSRF）
@@ -102,7 +118,7 @@ V12 起的**懒加载**保留：一键登录只落库默认大疆 **375 条真�
 | ≥500 字 / ≥1000 字 | **2959 条（100%）** / **2800 条** |
 | 真实知乎链接覆盖 | **2959 / 2959（100%）** |
 | 真实发布时间覆盖 / 跨度 | **2959 / 2959（100%）**，**2016-05-31 → 2026-12-04** |
-| 作者名 / 赞同数 / 评论数 | 三项均 2959/2959 有值，接口原样返回；具名答主 **1603 位**、认证机构号 **124 个** |
+| 作者名 / 赞同数 / 评论数 | 三项均 2959/2959 有值，接口原样返回；具名答主 **1603 位**（去重）、认证机构号 **37 个**（去重，共 124 条内容） |
 | 精选评论正文 | **4089 条**，分布在 **1704 个帖子**（实载条数；知乎声明的评论总数是 71319，两者不同口径） |
 | 正文去重 | 去空白后 **2928 段唯一正文 / 2959 条**（28 组内容相同但知乎链接各不相同，占 1.0%，如实披露） |
 | `event_key` | **全为空**（接口不提供事件标识）→ 危机聚类走 `evt_auto_<主题>#N` 自动键 |

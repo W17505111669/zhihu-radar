@@ -84,8 +84,11 @@ def test_analyze_mention_applies_code_threshold(monkeypatch):
     from backend.llm import LLMConfig
     cfg = LLMConfig(api_key="test-key-not-real")
     # 模型说 real_user 但比例 0.8 → 代码必须改判 suspected_ad
+    # stub 必须给**全部**判定键：analyze_mention 现在对情感/风险/主题与真实性同等严格，
+    # 缺键即抛（原来缺 sentiment_score 会被静默填 0，正是热榜 150 条事故的成因）。
     monkeypatch.setattr(services, "chat_json", lambda *a, **k: {
-        "sentiment": "positive", "risk_level": "low", "topics": ["影像"],
+        "sentiment": "positive", "sentiment_score": 0.6, "risk_level": "low",
+        "risk_reason": "", "topics": ["影像"],
         "authenticity": "real_user", "ad_ratio": 0.8,
         "ad_evidence": ["闭眼入"], "authenticity_reason": "通篇卖点"})
     r = services.analyze_mention("这机器闭眼入，全面超越同类", "大疆", [], 10, cfg)
@@ -167,9 +170,23 @@ def test_shipped_snapshot_unjudged_is_null_not_zero():
         for x in blk["entries"]:
             if not x.get("ad_evidence") and not x.get("has_ad_component"):
                 assert x.get("ad_ratio") in (None, 0.0)
+            reason = (x.get("authenticity_reason") or "").strip()
             if x.get("ad_ratio") is None:
                 assert not x.get("ad_evidence"), "退回原标签的条目不该还留着证据"
                 assert not x.get("has_ad_component"), "退回原标签的条目不该还挂软标"
+                # 「没按新口径判过」的条目不该带判定理由 —— 否则它其实判过，
+                # 比例却是 None，说明写回时把结果丢了。
+                assert not reason, "ad_ratio=None 却带判定理由：判过但比例被丢了"
+            else:
+                # **这才是本用例真正要守的语义**：0.0 合法的前提是「判过且确实清白」。
+                # 只断言 ad_ratio in (None, 0.0) 区分不了「判过清白」与「没判过图省事填 0」，
+                # 而后者正是 docstring 说要禁的事。判定理由是语料里唯一可核的「判过」凭据
+                # （随包 2959 条无 analyzed 列）：实测 2047 条 0.0 全部带理由、16 条 None 全部不带。
+                assert reason, "有推广占比却没有判定理由：这个 0.0 是填出来的，不是判出来的"
+                assert bool(x.get("has_ad_component")) == (x["ad_ratio"] >= 0.1), \
+                    "软标必须与 ≥10% 阈值双向一致"
+                if x["ad_ratio"] >= 0.5:
+                    assert x.get("has_ad_component"), "≥50% 必带软标"
 
 
 def test_columns_and_migration_exist():

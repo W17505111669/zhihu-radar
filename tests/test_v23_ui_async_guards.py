@@ -137,15 +137,30 @@ def test_hot_empty_state_still_offers_reset():
 # ---------------- ⑤ 全站不得再有裸 spinner ----------------
 
 def test_no_bare_spinner_anywhere():
-    """纯 .spinner 的 innerText 为空 —— 慢网下看起来像「点了没反应」。"""
+    """纯 .spinner 的 innerText 为空 —— 慢网下看起来像「点了没反应」。
+
+    **这条闸门曾经完全失明**（V25c 审计实测）：旧正则
+    `append\\((?:[^()]|\\([^()]*\\))*"spinner"\\)` 要求 "spinner" 是 append 的末位实参，
+    而全站一律写 `append(E("div","spinner"), E("div","sub","…"))` ——
+    "spinner" 嵌在 E() 括号组里、后面还有兄弟实参，`[^()]` 吃不下未闭合的 `(`，
+    `\\([^()]*\\)` 又只吃完整闭合组，于是**对每一行都返回空**，内层断言一次都没执行。
+    改为直接定位 spinner 元素本身，不再试图用正则解析嵌套调用。
+    """
+    total = 0
     for name, js in (("pages.js", PAGES), ("intel.js", INTEL), ("app.js", APP)):
         assert "class='spinner'" not in js and 'class="spinner"' not in js, \
             f"{name} 仍有 innerHTML 裸 spinner"
         for i, ln in enumerate(js.splitlines(), 1):
-            for m in re.finditer(r'append\((?:[^()]|\([^()]*\))*"spinner"\)', ln):
-                tail = ln[m.end():m.end() + 80]
-                assert "sub" in tail or "spinner" in tail, \
-                    f"{name}:{i} spinner 旁没有文字说明"
+            if ln.lstrip().startswith("//"):
+                continue
+            for m in re.finditer(r'''["']spinner["']''', ln):
+                total += 1
+                # 全站 spinner 都是单行 append：同一行必须同时构造一枚 .sub 文案
+                assert '"sub"' in ln or "'sub'" in ln, \
+                    f"{name}:{i} spinner 旁没有文字说明：{ln.strip()[:90]}"
+    # 反空转地板：判据一旦又失明，扫到的数量会掉下去，这条会红。
+    # 没有这条，正则写错就退化成「零个 spinner 全部合规」的假绿。
+    assert total >= 12, f"只扫到 {total} 个 spinner 上屏点（当前全站 15 个），判据可能又失明了"
 
 
 # ---------------- ⑥ 真实性徽标必须带来源说明 ----------------
