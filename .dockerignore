@@ -1,0 +1,37 @@
+# 镜像上下文排除。Docker 的忽略模式按**相对上下文根**匹配，`*` 不跨 `/`，
+# 所以 `__pycache__/` 只挡根目录那一层 —— 子目录必须写 `**/`。
+.venv/
+**/__pycache__/
+**/*.pyc
+backend/.env
+.env
+**/*.log
+.git/
+tests/
+competition_text.txt
+
+# 开发库绝不能进镜像：实测 backend/data/radar.db 138.6 MiB，
+# 含 113 个组织 / 27 个陈旧账号 / 19189 条提及，公网部署后这些数据会直接可见。
+# 冷启动由 database.py 自建空库，评委一键登录再幂等播种。
+backend/data/
+# 根目录采集产物同样不能进构建上下文：实测 data/ 下 JSONL 语料中间文件 95.74 MiB，
+# 会把上传上下文从约 12 MiB 撑到 107.7 MiB。
+data/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# 交付文档与一次性脚本不参与运行
+docs/
+scripts/
+*.md
+*.zip
+_corpus_v10/
+_corpus_v11/
+_research_tools/
+_tmp_check_g0/
+_viz_research/
+_web_research/
+_work_chagee_a/
+frontend/
+.github/

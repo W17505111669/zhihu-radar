@@ -1,0 +1,14 @@
+# 运行时依赖（全部钉到本机实测通过的版本，保证平台侧构建可复现）
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+pydantic==2.10.4
+python-dotenv==1.0.1
+sqlalchemy==2.0.58
+bcrypt==5.0.0
+pyjwt==2.15.1
+email-validator==2.4.0
+
+# 仅测试用：评委在提交包里跑 pytest 需要它，运行时不导入。
+# 想让镜像更小可删掉这一行（服务本身不依赖 pytest）。
+pytest==9.2.0

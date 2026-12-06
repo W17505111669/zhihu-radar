@@ -1,0 +1,204 @@
+{
+  "env_id": "zippy-haddock-d7g98474ja983d18a",
+  "hours": 5,
+  "source": "CloudBase 网关访问日志（CLS logType:accesslog）",
+  "note": "平台侧真实到达流量记录，非自测脚本构造；复算需该环境登录态。",
+  "queries": [
+    {
+      "name": "状态码分布",
+      "cls_query": "logType:accesslog | select statusCode, count(*) as n group by statusCode order by n desc limit 20",
+      "records": [
+        {
+          "statusCode": 200,
+          "n": 491
+        },
+        {
+          "statusCode": 400,
+          "n": 23
+        },
+        {
+          "statusCode": 503,
+          "n": 7
+        }
+      ],
+      "window": [
+        "2026-12-06 00:49:56",
+        "2026-12-06 05:49:56"
+      ]
+    },
+    {
+      "name": "客户端分布",
+      "cls_query": "logType:accesslog | select userAgent, count(*) as n group by userAgent order by n desc limit 10",
+      "records": [
+        {
+          "userAgent": "RadarPublicVerify/1.0",
+          "n": 453
+        },
+        {
+          "userAgent": "Python-urllib/3.10",
+          "n": 22
+        },
+        {
+          "userAgent": "RadarVerify",
+          "n": 21
+        },
+        {
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0",
+          "n": 20
+        },
+        {
+          "userAgent": "curl/8.8.0",
+          "n": 5
+        }
+      ],
+      "window": [
+        "2026-12-06 00:49:58",
+        "2026-12-06 05:49:58"
+      ]
+    },
+    {
+      "name": "网关侧耗时",
+      "cls_query": "logType:accesslog | select count(*) as n, max(cast(timeCost as bigint)) as max_ms, round(avg(cast(timeCost as double)),1) as avg_ms",
+      "records": [
+        {
+          "n": 521,
+          "max_ms": 30155,
+          "avg_ms": 478.9
+        }
+      ],
+      "window": [
+        "2026-12-06 00:50:00",
+        "2026-12-06 05:50:00"
+      ]
+    },
+    {
+      "name": "独立出口IP数",
+      "cls_query": "logType:accesslog | select count(*) as n, count(distinct sourceIp) as ips",
+      "records": [
+        {
+          "ips": 1,
+          "n": 521
+        }
+      ],
+      "window": [
+        "2026-12-06 00:50:03",
+        "2026-12-06 05:50:03"
+      ]
+    },
+    {
+      "name": "按路径分布",
+      "cls_query": "logType:accesslog | select path, count(*) as n group by path order by n desc limit 15",
+      "records": [
+        {
+          "n": 43,
+          "path": "/"
+        },
+        {
+          "path": "/styles.css",
+          "n": 43
+        },
+        {
+          "path": "/pages.js",
+          "n": 42
+        },
+        {
+          "path": "/app.js",
+          "n": 42
+        },
+        {
+          "path": "/intel.css",
+          "n": 41
+        },
+        {
+          "path": "/copilot.css",
+          "n": 41
+        },
+        {
+          "path": "/copilot.js",
+          "n": 41
+        },
+        {
+          "path": "/intel.js",
+          "n": 41
+        },
+        {
+          "path": "/api/v1/mentions",
+          "n": 34
+        },
+        {
+          "path": "/api/v1/auth/demo-login",
+          "n": 31
+        },
+        {
+          "path": "/api/v1/opportunity-radar",
+          "n": 19
+        },
+        {
+          "path": "/api/v1/pr-redteam",
+          "n": 18
+        },
+        {
+          "path": "/api/v1/hot-topics",
+          "n": 17
+        },
+        {
+          "path": "/api/v1/auth/real-login",
+          "n": 13
+        },
+        {
+          "path": "/api/health",
+          "n": 12
+        }
+      ],
+      "window": [
+        "2026-12-06 00:50:05",
+        "2026-12-06 05:50:05"
+      ]
+    },
+    {
+      "name": "非2xx明细",
+      "cls_query": "logType:accesslog and not statusCode:200 | select statusCode, path, count(*) as n group by statusCode, path order by n desc limit 20",
+      "records": [
+        {
+          "statusCode": 400,
+          "path": "/api/v1/opportunity-radar",
+          "n": 10
+        },
+        {
+          "path": "/api/v1/pr-redteam",
+          "n": 9,
+          "statusCode": 400
+        },
+        {
+          "statusCode": 503,
+          "path": "/api/health",
+          "n": 5
+        },
+        {
+          "statusCode": 400,
+          "path": "/api/v1/hot-radar",
+          "n": 2
+        },
+        {
+          "statusCode": 400,
+          "path": "/api/v1/monitors/9/run",
+          "n": 2
+        },
+        {
+          "statusCode": 503,
+          "path": "/",
+          "n": 1
+        },
+        {
+          "statusCode": 503,
+          "path": "/api/v1/auth/real-login",
+          "n": 1
+        }
+      ],
+      "window": [
+        "2026-12-06 00:50:07",
+        "2026-12-06 05:50:07"
+      ]
+    }
+  ]
+}

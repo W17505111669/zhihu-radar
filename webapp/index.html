@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>舆情雷达 · 企业级知乎口碑监控 SaaS</title>
+  <link rel="stylesheet" href="/styles.css?v=36" />
+  <link rel="stylesheet" href="/intel.css?v=36" />
+  <link rel="stylesheet" href="/copilot.css?v=36" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%232f6df0' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%232f6df0'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- 登录/注册 -->
+  <div id="authView" class="auth-wrap hidden">
+    <div class="auth-card">
+      <div class="auth-brand"><span class="logo">◎</span> 舆情雷达</div>
+      <p class="auth-tag">企业级知乎口碑/舆情监控 · 让品牌听见真实的声音</p>
+      <div class="auth-tabs"><button class="atab active" data-t="login">登录</button><button class="atab" data-t="register">注册</button></div>
+      <div id="authForm"></div>
+    </div>
+    <div class="auth-side">
+      <h2>听见知乎上<br>关于你品牌的每一句话</h2>
+      <div class="glass-cards">
+        <div class="glass-card"><div class="gc-ico">📡</div><div class="gc-t">影响力加权危机雷达</div><div class="gc-d">log₂(赞同+2) 加权，高赞大 V 倒戈的隐性危机一眼看穿</div></div>
+        <div class="glass-card"><div class="gc-ico">🫧</div><div class="gc-t">知乎阵营气泡光谱</div><div class="gc-d">正反阵营 / KOL / 情绪拐点，金句原文 100% 接地</div></div>
+        <div class="glass-card"><div class="gc-ico">⚔</div><div class="gc-t">真·二轮红蓝对抗沙盘</div><div class="gc-d">3 路红队开火 → 蓝队改写 → 红队复测；演示案例翻车风险 87%→12%</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 应用 -->
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="side-brand"><span class="logo">◎</span> 舆情雷达</div>
+      <div class="org-switch" id="orgSwitch"></div>
+      <nav class="nav" id="nav">
+        <a class="nav-item" data-page="dashboard" href="#dashboard">▦ 作战总览</a>
+        <a class="nav-item hero" data-page="intel" href="#intel">🔬 深度情报中心</a>
+        <a class="nav-item" data-page="hothub" href="#hothub">🔥 热榜广场</a>
+        <a class="nav-item" data-page="monitors" href="#monitors">◉ 监控与提及</a>
+        <a class="nav-item" data-page="dive" href="#dive">⛏ 阵营深挖</a>
+        <a class="nav-item hero" data-page="redteam" href="#redteam">⚔ 红蓝对抗沙盘</a>
+        <a class="nav-item" data-page="opportunity" href="#opportunity">💡 机会雷达</a>
+        <a class="nav-item" data-page="reports" href="#reports">▤ 决策简报</a>
+        <a class="nav-item" data-page="alerts" href="#alerts">⚠ 告警 <span class="nav-badge hidden" id="alertBadge"></span></a>
+      </nav>
+      <nav class="nav nav-secondary" id="navSecondary">
+        <a class="nav-item" data-page="mentions" href="#mentions">❝ 提及明细</a>
+        <a class="nav-item" data-page="billing" href="#billing">◈ 团队与计费</a>
+        <a class="nav-item" data-page="settings" href="#settings">⚙ 设置</a>
+      </nav>
+      <div class="side-foot"><div id="userBox" class="user-box"></div><button id="logoutBtn" class="ghost-btn">退出</button></div>
+    </aside>
+    <main class="main"><div id="page" class="page"></div></main>
+  </div>
+
+  <div id="modal" class="modal-overlay hidden"><div class="modal" id="modalBody"></div></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js?v=36"></script>
+  <script src="/pages.js?v=36"></script>
+  <script src="/intel.js?v=36"></script>
+  <script src="/copilot.js?v=36"></script>
+  <script>App.boot();</script>
+</body>
+</html>

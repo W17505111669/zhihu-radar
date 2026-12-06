@@ -1,0 +1,35 @@
+MIT License
+
+Copyright (c) 2026 U一点难 (知乎黑客松 S3 · 湾区共创季 参赛队)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+第三方内容说明 / Third-party content notice
+
+本仓库随附的 `backend/saas/real_corpus.json` 为通过知乎开放平台官方接口采集的
+**公开社区内容快照**，其著作权归原作者所有，不在上述 MIT 许可授权范围内，
+仅用于本参赛作品的技术演示与评测复现。每条均保留原文链接与作者署名。
+如需商用或再分发该语料，请自行取得原作者授权。
+
+The bundled `backend/saas/real_corpus.json` is a snapshot of **public community
+content** retrieved via Zhihu's official open API. Copyright belongs to the
+original authors; it is NOT covered by the MIT license above and is included
+solely for demonstration and reproducibility of this contest entry.

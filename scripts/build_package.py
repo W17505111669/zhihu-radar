@@ -1,0 +1,148 @@
+"""生成干净提交包 ZIP：仅 SaaS 产品代码 + 交付文档，排除密钥/venv/DB/缓存/早期原型。
+运行：python scripts/build_package.py
+"""
+import sys
+import zipfile
+from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "舆情雷达_提交包.zip"
+TOP = "舆情雷达"
+
+# 显式白名单（相对项目根）
+INCLUDE = [
+    "backend/__init__.py", "backend/llm.py", "backend/zhihu_api.py",
+    "backend/requirements.txt", "backend/.env.example",
+    "backend/saas/seed_corpus.json",
+    # V13 真实采集语料（官方接口，真实知乎链接）——「真实语料体验」入口的随包数据
+    "backend/saas/real_corpus.json",
+    "webapp/index.html", "webapp/styles.css", "webapp/app.js", "webapp/pages.js",
+    "webapp/intel.js", "webapp/intel.css", "webapp/copilot.js", "webapp/copilot.css",
+    "tests/__init__.py", "tests/conftest.py", "tests/test_saas.py",
+    "tests/test_quality.py", "tests/test_v13_real_data.py", "tests/test_v13_filters.py",
+    "tests/test_v13_real_corpus.py", "tests/test_v13_evidence.py",
+    "tests/test_v14_deploy.py", "tests/test_v14_provenance.py", "tests/test_v15_judge_account.py",
+    "tests/test_v16_real_primary.py",
+    "tests/test_v17_channel_integrity.py",
+    "tests/test_v18_deploy_scaling.py",
+    "tests/test_v19_provenance_honesty.py",
+    "tests/test_v20_judge_plan_budget.py",
+    "tests/test_v21_ui_completeness.py",
+    "tests/test_v22_llm_gate_coverage.py",
+    "tests/test_v23_ui_async_guards.py",
+    "docs/开发日志.md", "docs/评测基准.md", "docs/评测基准_真实LLM.md", "docs/评测原始日志.jsonl",
+    "docs/真实数据质量策略.md",
+    # V14/V15 公网上线：精确执行清单（含 5 个实测坑）+ 上线手册 + 公网验收原始结果
+    "docs/公网上线手册.md", "docs/CloudBase上线执行清单.md",
+    # V13 原始接口留证 + 零额度复算脚本：评委可自己复算文档里的每个质量数字
+    "docs/证据/知乎接口真实样本.json", "docs/证据/知乎查询面饱和度实测.json",
+    "docs/证据/公网验收实测.json", "docs/证据/公网网关流量证据.json",
+    "docs/证据/定时扩缩容保活实测.json",
+    # V16 随包真实语料快照留证：文档里每个对外数字都能零额度现算比对
+    "docs/证据/真实语料快照.json",
+    "README.md", "产品说明计划书.md", "路演脚本.md", "提交说明.md",
+    # V19 溯源诚实性：三层数据口径 + 本轮坐实的 5 条虚假陈述及修法（写给不看代码的人）
+    "数据真实性说明.md",
+    "Dockerfile", ".dockerignore", "run.ps1", "run.sh", ".gitignore",
+    ".github/workflows/ci.yml", "scripts/build_package.py", "scripts/eval_benchmark.py",
+    "scripts/sync_zhihu_corpus.py", "scripts/check_param_regex.js", "scripts/measure_v12.py",
+    "scripts/harvest_real_corpus.py", "scripts/recheck_evidence.py",
+    # 部署四件套：干净暂存目录构建 / 一键发布并核验 / 规格与定时扩缩容 / 公网评委视角验收
+    "scripts/build_deploy_staging.py", "scripts/deploy_cloudrun.py",
+    "scripts/set_cloudrun_spec.py", "scripts/verify_public.py",
+    "scripts/set_cloudrun_env.py",
+    "scripts/tcb_cli.py",
+    "scripts/cloudrun_status.py",
+    "scripts/fetch_gateway_evidence.py",
+    # 真实语料流水线（评委自带凭证即可复跑）：合并 → LLM 分析重建 → 真实评论回填 → 渲染诚实性核验
+    "scripts/merge_real_corpus.py", "scripts/rebuild_real_corpus.py",
+    "scripts/enrich_real_comments.py", "scripts/check_comment_render.py",
+    "scripts/_verify_run.py",
+    "scripts/check_corpus_snapshot.py",
+]
+GLOBS = ["backend/saas/*.py"]
+import re
+
+
+def _secret_markers():
+    """从 backend/.env 读取真实密钥值用于扫描（不硬编码密钥）；另加通用 key 正则。"""
+    vals = []
+    env = ROOT / "backend" / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                v = v.strip()
+                if any(s in k.upper() for s in ("KEY", "SECRET", "TOKEN", "PASSWORD")) and len(v) >= 8:
+                    vals.append(v)
+    return vals
+
+
+def main():
+    files = [ROOT / p for p in INCLUDE]
+    for g in GLOBS:
+        files.extend(sorted(ROOT.glob(g)))
+    files = [f for f in files if f.is_file() and "__pycache__" not in str(f) and f.name != ".env"]
+
+    if OUT.exists():
+        OUT.unlink()
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            rel = f.relative_to(ROOT).as_posix()
+            z.write(f, f"{TOP}/{rel}")
+
+    # 校验：ZIP 内不得含密钥
+    markers = _secret_markers()
+    key_re = re.compile(r"sk-[A-Za-z0-9]{20,}")
+    leaked = []
+    with zipfile.ZipFile(OUT) as z:
+        names = z.namelist()
+        for n in names:
+            if n.endswith((".py", ".js", ".md", ".env", ".txt", ".html", ".css", ".json", ".jsonl", ".yml")):
+                data = z.read(n).decode("utf-8", "ignore")
+                if any(m in data for m in markers) or key_re.search(data):
+                    leaked.append(n)
+        has_env = any(n.endswith("/.env") for n in names)
+
+    size_kb = OUT.stat().st_size / 1024
+    print(f"提交包: {OUT}")
+    print(f"文件数: {len(names)}  大小: {size_kb:.1f} KB")
+    print(f"含 .env(密钥): {has_env}  密钥泄露: {leaked or '无'}")
+    print("文件清单:")
+    for n in names:
+        print("  " + n)
+    if leaked or has_env:
+        print("✗ 安全检查未通过"); sys.exit(1)
+
+    # 提交表单/说明里写死的「N 文件 / X MiB」必须与刚打出来的包一致。
+    # 真实翻车：语料重建后重打包，表单仍写「74 文件 / 4.44 MiB」，
+    # 评委下载到的包与表单声明当场对不上，而表单抬头还写着「每格都已核对过」。
+    mib = OUT.stat().st_size / 1048576
+    stale = []
+    for rel in ("提交表单填写稿.md", "提交说明.md"):
+        p = ROOT / rel
+        if not p.exists():
+            continue
+        txt = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"(\d+)\s*文件\s*/\s*([\d.]+)\s*MiB", txt):
+            n_doc, mib_doc = int(m.group(1)), float(m.group(2))
+            # 部署暂存目录的体积口径不同（34 文件），只对提交包口径做断言
+            if n_doc == len(names) or abs(mib_doc - mib) < 3:
+                if n_doc != len(names) or abs(mib_doc - mib) > 0.05:
+                    stale.append(f"{rel}: 写的是 {n_doc} 文件 / {mib_doc} MiB")
+    if stale:
+        print(f"✗ 文档里的提交包口径与实际不符（实际 {len(names)} 文件 / {mib:.2f} MiB）：")
+        for s in stale:
+            print("   -", s)
+        print("   处置：更新文档数字后重跑本脚本。")
+        sys.exit(1)
+    print("✓ 提交包干净，可提交")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,226 @@
+/* 舆情雷达 SaaS · 深度情报中心专属样式。全部 in- 前缀，不覆盖全局 primitives。 */
+
+/* ===== 子 Tab ===== */
+.in-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.in-tab{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:999px;padding:9px 18px;font-size:13.5px;font-weight:700;transition:.15s;white-space:nowrap}
+.in-tab:hover{border-color:var(--brand);color:var(--brand)}
+.in-tab.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(80,70,220,.2)}
+.in-body{min-width:0}
+.in-note{font-size:12px;color:var(--muted);background:#f7f8fc;border:1px solid var(--line);border-radius:10px;padding:9px 13px;margin-bottom:16px;line-height:1.65;overflow-wrap:anywhere}
+
+/* ===== 通用数字块 / 原文行 ===== */
+.in-num{min-width:0}
+.in-num-v{font-size:22px;font-weight:900;line-height:1.15;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.in-num-v.neg{background:linear-gradient(120deg,#e0524a,#c026d3);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.in-num-l{font-size:11.5px;color:var(--muted);margin-top:3px}
+.in-q{padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fcfdff;cursor:pointer;transition:.15s;min-width:0}
+.in-q:hover{border-color:var(--brand);background:var(--brand-soft)}
+.in-q-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;margin-bottom:5px}
+/* V11：原文改为「摘要 + 点开弹窗看全文」，原 .in-q-t 内联展开的两条规则随之作废，已删除 */
+.in-nolink{margin-top:10px;font-size:12px}
+/* 契约 C5：原文按需回拉。spinner 骨架 + 「这是摘要不是全文」的诚实标注（琥珀色 = 警示但不报错） */
+.in-ev-load{min-width:0;text-align:center}
+.in-ev-load h3{text-align:left}
+.in-ev-load .spinner{margin:26px auto 12px}
+.in-cutnote{margin-top:10px;font-size:12px;line-height:1.65;color:#c08a2e;background:rgba(224,162,58,.1);border:1px solid rgba(224,162,58,.3);border-radius:9px;padding:8px 11px;overflow-wrap:anywhere}
+.in-pos{color:var(--pos)!important;-webkit-text-fill-color:var(--pos)!important;background:none!important}
+.in-neg{color:var(--neg)!important;-webkit-text-fill-color:var(--neg)!important;background:none!important}
+.in-neu{color:var(--neu)!important;-webkit-text-fill-color:var(--neu)!important;background:none!important}
+
+/* ===== Tab 1 · 危机事件 ===== */
+.in-evs{display:grid;grid-template-columns:1fr;gap:18px}
+.in-ev{min-width:0}
+.in-ev-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;cursor:pointer}
+.in-ev-name{font-size:16.5px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+/* 折叠：默认只展开第一个事件，其余收起但一键可达 */
+.in-ev-tg{border:1px solid var(--line);background:#fff;color:var(--ink-2);width:26px;height:26px;border-radius:8px;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;flex:0 0 26px;transition:.15s}
+.in-ev-tg:hover{border-color:var(--brand);color:var(--brand)}
+.in-ev-mini{display:none;font-size:11.5px;color:var(--ink-2);background:#f3f5fb;border-radius:999px;padding:3px 11px;font-variant-numeric:tabular-nums}
+.in-ev.collapsed{padding:14px 20px}
+.in-ev.collapsed .in-ev-h{margin-bottom:0}
+.in-ev.collapsed .in-ev-body{display:none}
+.in-ev.collapsed .in-ev-mini{display:inline-block}
+.in-ev.collapsed .in-ev-name{font-size:15px}
+.in-flash{animation:inflash 1.5s ease}
+@keyframes inflash{0%,100%{box-shadow:var(--shadow)}18%,55%{box-shadow:0 0 0 2px #7c4dff,var(--shadow)}}
+/* 危机总览紧凑排行 */
+.in-ov{margin-bottom:18px;padding:18px 20px}
+.in-ov .card-h{margin-bottom:10px}
+.in-ov-t{min-width:620px}
+.in-ov-t td{padding:9px 12px}
+.in-ov-row{cursor:pointer}
+.in-ov-row:hover td{background:var(--brand-soft)}
+.in-ov-i{font-weight:900;font-variant-numeric:tabular-nums;color:var(--muted);width:34px}
+.in-ov-n{font-weight:700;overflow-wrap:anywhere}
+.in-ov-c{font-variant-numeric:tabular-nums}
+.in-ov-w{font-weight:800;color:var(--neg);font-variant-numeric:tabular-nums}
+/* 事件日趋势迷你线（契约 C4） */
+.in-spark{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#fcfdff}
+.in-spark-svg{height:54px;max-height:54px}
+.in-spark-c{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:11px;color:var(--muted)}
+.in-spark-k{font-weight:700;color:var(--ink-2);margin-right:2px}
+.in-spark-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.in-spark-dot.us{background:#7c4dff} .in-spark-dot.neg{background:#e0524a}
+.in-spark-r{margin-left:auto;font-variant-numeric:tabular-nums}
+.in-st-monitoring{color:var(--brand);background:rgba(59,109,246,.1)}
+.in-st-responding{color:var(--high);background:rgba(224,122,58,.14)}
+.in-st-redteamed{color:#7c4dff;background:rgba(124,77,255,.12)}
+.in-st-resolved{color:var(--pos);background:rgba(18,163,122,.1)}
+.in-ev-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:14px 16px;background:var(--grad-soft);border-radius:12px}
+.in-ev-sub{margin-top:8px;font-size:12px}
+.in-tl{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.in-tl-n{text-align:center;min-width:74px}
+.in-tl-dot{display:block;width:9px;height:9px;border-radius:50%;background:var(--grad);margin:0 auto 5px}
+.in-tl-l{font-size:11px;color:var(--muted)}
+.in-tl-d{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:1px}
+.in-tl-line{flex:1;min-width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,#3b6df6,#e0489a);opacity:.35}
+.in-tl-span{margin-left:auto;font-size:11.5px;color:var(--ink-2);background:#f3f5fb;border-radius:999px;padding:3px 11px;white-space:nowrap}
+.in-topics{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.in-qs{display:grid;gap:8px;margin-top:14px}
+.in-ev-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.in-sel-wrap{display:flex;align-items:center;gap:7px;margin-right:auto}
+.in-sel-l{font-size:12px;color:var(--muted)}
+.in-sel{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12.5px;font-family:inherit;background:#fff;color:var(--ink);max-width:150px}
+.in-sel:focus{outline:none;border-color:var(--brand)}
+
+/* ===== Tab 2 · 竞品 Battlecard ===== */
+.in-verdict{display:flex;align-items:flex-start;gap:12px;background:var(--grad-soft);border:1px solid #e7d9ff;border-radius:14px;padding:14px 18px;margin-bottom:18px}
+.in-verdict-i{font-size:19px;line-height:1.3}
+.in-verdict-t{font-size:14px;font-weight:700;line-height:1.7;color:var(--ink);overflow-wrap:anywhere}
+.in-spot{min-width:0}
+.in-spot.pos{border-left:3px solid var(--pos)}
+.in-spot.neg{border-left:3px solid var(--neg)}
+.in-spot.warn{border-left:3px solid var(--med)}
+.in-spot-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.in-spot-row:last-child{border-bottom:none}
+.in-spot-n{font-weight:700;overflow-wrap:anywhere}
+.in-spot-m{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.in-spot-row .btn{margin-left:auto}
+.in-spot-why{margin-top:6px;font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.in-vs{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap;margin:18px 0}
+.in-vs-side{flex:1;min-width:150px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow)}
+.in-vs-side.us{border-left:3px solid #7c4dff}
+.in-vs-side.rival{border-left:3px solid var(--high)}
+.in-vs-b{font-size:13.5px;font-weight:800;overflow-wrap:anywhere}
+.in-vs-s{font-size:28px;font-weight:900;line-height:1.2;margin-top:4px;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.in-vs-side.rival .in-vs-s{background:linear-gradient(120deg,#e07a3a,#e0a23a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.in-vs-c{font-size:11.5px;color:var(--muted)}
+.in-vs-x{align-self:center;font-size:13px;font-weight:900;color:var(--muted)}
+.in-charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:16px}
+.in-charts>*{min-width:0}
+.in-svg{display:block;width:100%;height:auto;max-width:100%;overflow:visible}
+.in-legend{margin-top:6px}
+.in-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.in-tbl{min-width:660px}
+.in-gap{font-weight:800;font-variant-numeric:tabular-nums}
+.in-gap.pos{color:var(--pos)} .in-gap.neg{color:var(--neg)} .in-gap.zero{color:var(--muted)}
+.in-gap.short{color:#c08a2e;font-size:11.5px;font-weight:700}
+.in-noscore{font-size:12px;font-weight:700;color:#c08a2e;line-height:1.5;overflow-wrap:anywhere}
+.in-evis{display:grid;gap:6px}
+.in-evi{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fcfdff;border-radius:9px;padding:6px 9px;transition:.15s;min-width:0}
+.in-evi:hover{border-color:var(--brand);background:var(--brand-soft)}
+.in-evi-a{display:block;font-size:11.5px;font-weight:700;color:var(--ink)}
+.in-evi-t{display:block;font-size:11.5px;color:var(--ink-2);line-height:1.55;overflow-wrap:anywhere}
+
+/* ===== Tab 3 · VOC 研发矿山 ===== */
+.in-voc-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.in-voc-stat{display:grid;grid-template-columns:repeat(4,minmax(78px,1fr));gap:16px;flex:1;min-width:0}
+.in-voc-top .btn{margin-left:auto}
+.in-voc{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;align-items:start}
+.in-voc>*{min-width:0}
+.in-row{cursor:pointer}
+.in-exp>td{background:#fafbff;padding:0 12px 14px}
+.in-sev{min-width:112px}
+.in-sev-track{height:7px;border-radius:5px;background:#f1f3f8;overflow:hidden}
+.in-sev-fill{display:block;height:100%;border-radius:5px}
+.in-sev-fill.low{background:var(--low)} .in-sev-fill.medium{background:var(--med)}
+.in-sev-fill.high{background:var(--high)} .in-sev-fill.critical{background:linear-gradient(90deg,#e0524a,#c026d3)}
+.in-sev-l{display:flex;align-items:center;gap:7px;margin-top:5px}
+.in-sev-n{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.in-tags{display:flex;gap:5px;flex-wrap:wrap;max-width:190px}
+.in-tag{font-size:10.5px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:2px 7px;overflow-wrap:anywhere}
+.in-tag.fw{color:#7c4dff;background:rgba(124,77,255,.1)}
+.in-repro{display:grid;gap:8px;padding-top:10px}
+.in-repro-h{font-size:12px;font-weight:800;color:var(--ink-2)}
+.in-req{padding:12px 0;border-bottom:1px solid var(--line)}
+.in-req:last-child{border-bottom:none}
+.in-req-h{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+.in-req-t{font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.in-req-n{font-size:11.5px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:2px 9px}
+
+/* ===== Markdown 导出弹窗 ===== */
+.in-md-wrap{min-width:0}
+.in-md{margin:14px 0 0;max-height:52vh;overflow:auto;background:#f7f8fc;border:1px solid var(--line);border-radius:11px;padding:14px;font-size:12px;line-height:1.75;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+.modal:has(.in-md){width:min(880px,94vw)}
+
+/* ===== Tab 4 · KOL 档案库 ===== */
+.in-kol-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.in-chips{display:flex;gap:8px;flex-wrap:wrap}
+.in-chip{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:700;transition:.15s;white-space:nowrap}
+.in-chip:hover{border-color:var(--brand);color:var(--brand)}
+.in-chip.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(80,70,220,.18)}
+.in-kol-bar .btn{margin-left:auto}
+/* 两个动作按钮（加载全部 / 导出）包成一组整体右对齐：
+   若各自留 margin-left:auto，flex 会把剩余空间平分到两个按钮之间，看着像散架 */
+.in-kol-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.in-kol-acts .btn{margin-left:0}
+.in-kol-tip{color:var(--muted)}
+.in-kols{display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:18px}
+.in-kol-more{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:14px 0 2px;border-top:1px solid var(--line)}
+.in-kol-more .sub{font-size:12px}
+.in-kol{min-width:0;padding:18px}
+.in-kol-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.in-av{width:44px;height:44px;border-radius:50%;flex:0 0 44px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:19px;font-weight:900;box-shadow:0 5px 14px rgba(80,70,220,.2)}
+.in-av.g0{background:linear-gradient(135deg,#3b6df6,#7c4dff)}
+.in-av.g1{background:linear-gradient(135deg,#7c4dff,#e0489a)}
+.in-av.g2{background:linear-gradient(135deg,#12a37a,#3b6df6)}
+.in-av.g3{background:linear-gradient(135deg,#e07a3a,#e0489a)}
+.in-kol-id{min-width:0}
+.in-kol-n{font-size:15px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.in-kol-s{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}
+.in-kol-list{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.in-kol-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px;background:var(--grad-soft);border-radius:11px}
+.in-kn{min-width:0}
+.in-kn-v{font-size:16px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.in-kn-l{font-size:10.5px;color:var(--muted);margin-top:2px}
+.in-kol-mix{font-size:11.5px;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}
+.in-kol-r{font-size:12.5px;color:var(--ink-2);line-height:1.7;margin-top:10px;padding:9px 11px;background:#f7f8fc;border-left:3px solid #e6e9f2;border-radius:8px;overflow-wrap:anywhere}
+.in-kol .in-q{margin-top:12px}
+.in-kol .sub{margin-top:8px;font-size:11.5px}
+
+/* ===== 响应式：窄屏单列 + 图表自适应 + 表格横向滚动，页面零水平溢出 ===== */
+@media(max-width:1080px){
+  .in-charts{grid-template-columns:1fr}
+  .in-voc{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+  .in-ev-nums{grid-template-columns:1fr 1fr;gap:12px}
+  .in-kols{grid-template-columns:1fr}
+  .in-voc-top{flex-direction:column;align-items:stretch}
+  .in-voc-top .btn{margin-left:0;width:100%}
+  .in-voc-stat{grid-template-columns:repeat(4,1fr);gap:10px}
+  .in-kol-bar .btn{margin-left:0;width:100%}
+  /* 窄屏两个按钮并排各占一半，比上下堆两条全宽按钮省一屏高度 */
+  .in-kol-acts{margin-left:0;width:100%}
+  .in-kol-acts .btn{flex:1 1 150px;width:auto}
+  .in-tab{padding:8px 14px;font-size:12.5px}
+  .in-tl-span{margin-left:0}
+  .in-vs-side{min-width:120px}
+  .in-vs-x{display:none}
+  .in-spark-r{margin-left:0;width:100%}
+  .in-ev.collapsed{padding:12px 14px}
+  .in-ov{padding:16px 14px}
+}
+@media(max-width:560px){
+  .in-voc-stat{grid-template-columns:1fr 1fr}
+  /* KOL 四格指标窄屏也保持**一行四列**。原来降成 2×2，每格 193px 只装一个「66」，
+     右半整片空白，四个数字散成两行看着像没对齐（用户 2026-12-06 实拍指出）。
+     数值最长 6 字符 + 4 字标签，缩字号后 360px 宽也放得下，不需要换行。 */
+  .in-kol-nums{grid-template-columns:repeat(4,1fr);gap:6px;padding:10px}
+  .in-kn-v{font-size:14px}
+  .in-kn-l{font-size:9.5px;margin-top:1px}
+  .in-ev-act{gap:6px}
+  .in-sel-wrap{margin-right:0;width:100%}
+  .in-ev-act .btn{flex:1}
+  .in-num-v{font-size:19px}
+}

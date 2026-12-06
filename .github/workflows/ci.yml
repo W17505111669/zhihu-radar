@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Run tests
+        env:
+          JWT_SECRET: ci-test-secret-key-at-least-32-bytes-long
+        # 必须跑**全套**且**串行**：tests 共用固定 %TEMP%/radar_test.db，
+        # 并行（pytest-xdist 等）会互相破坏。只跑 test_saas.py 会漏掉 85 项闸门，
+        # 其中包含部署契约与真实/演示溯源分界，等于 CI 形同虚设。
+        run: python -m pytest tests -q
+      - name: Corpus snapshot consistency (zero API / zero quota)
+        run: python scripts/check_corpus_snapshot.py
+      - name: Frontend param regex fidelity (node, zero deps)
+        run: node scripts/check_param_regex.js

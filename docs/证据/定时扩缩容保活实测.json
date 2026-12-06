@@ -1,0 +1,93 @@
+{
+  "title": "评审期保活：平台原生定时扩缩容（TimerScale）实测留证",
+  "measured_at": "2026-12-06 05:00–05:47 (UTC+8)",
+  "env_id": "zippy-haddock-d7g98474ja983d18a",
+  "service": "radar",
+  "public_url": "https://radar-360658-11-1436006948.sh.run.tcloudbase.com",
+  "why": "缩容到零后首访实测 54.6s 才拿到第一个 200（其间网关返回 503），评委第一次点开会看到错误页。用免费点数在评审时段保住 1 个实例。",
+  "mechanism": {
+    "operation_mode": "custom",
+    "timer_scale_api": "tcbr / 2022-02-17 / SubmitServerConfigChangeDiff，入参 Items（DiffConfigItem[]）",
+    "not_this_api": "UpdateCloudRunServerConfig 的 ServerBaseConfig 传 OperationMode/TimerScale 会返回 RequestId 但静默丢弃（官方已把 ServerConfig 标为已废弃）",
+    "rejected_alternative": "应用内自请求公网 /api/health 保活：会污染平台侧真实到达流量证据，且缩容到零后进程已没了、自请求叫不醒它。代码已删除，tests/test_v17_channel_integrity.py 有反回潮闸门。"
+  },
+  "hold_test": {
+    "test_window": {"CycleType": "day", "StartDate": "2026-12-06", "EndDate": "2026-12-06", "StartTime": "05:00:00", "EndTime": "06:30:00", "ReplicaNum": 1},
+    "last_domain_request": "2026-12-06 05:00:27",
+    "official_idle_window_minutes": 30,
+    "expected_scale_to_zero_if_timer_ineffective": "2026-12-06 05:30:27",
+    "pod_observations": [
+      {"t": "05:00:49", "TotalCount": 3, "pods": ["radar-006-7758ff489b-dwt2z (04:57:39)", "radar-005-6d76cb7bf6-sqr5z (04:48:58)", "radar-004-84f7745b65-66b4g (04:38:34)"]},
+      {"t": "05:11:38", "TotalCount": 2, "note": "radar-004 回收（末次访问约 04:39 + 30min）"},
+      {"t": "05:20:55", "TotalCount": 1, "note": "radar-005 回收（末次访问 04:52 + 30min）"},
+      {"t": "05:22:43", "TotalCount": null, "note": "控制面查询瞬时失败，忽略"},
+      {"t": "05:24:17", "TotalCount": 1, "pods": ["radar-006-7758ff489b-dwt2z (04:57:39)"]},
+      {"t": "05:45:53", "TotalCount": 1, "pods": ["radar-006-7758ff489b-dwt2z (04:57:39)"], "note": "距末次域名访问 45 分 26 秒，仍是同一个 PodId"}
+    ],
+    "gateway_proof": {
+      "cls_query": "logType:accesslog | select count(*) as n, max(startTime) as last_req, min(startTime) as first_req",
+      "cli": "tcb logs search -e <EnvId> -q \"<cls_query>\" -t 1h -l 5 --json",
+      "window": ["2026-12-06 04:46:37", "2026-12-06 05:46:37"],
+      "result": {"n": 56, "last_req": "2026-12-06 05:00:27", "first_req": "2026-12-06 04:49:42"}
+    },
+    "conclusion": "窗口内零域名访问 45 分钟实例仍在，且旧版本 Pod 各自按 30 分钟闲置窗口正常回收 —— 定时扩缩容确实保住在线版本的 1 个实例，且不会把历史版本一起常驻。时间按北京时间解释。"
+  },
+  "platform_constraints_measured": [
+    "定时扩容只在 OperationMode=custom 生效（官方运行模式文档）",
+    "定时副本数必须大于 MinNum（官方逐字），本作 MinNum=0 / ReplicaNum=1",
+    "多条定时的时段不得重叠，跨日期也算重叠：三条不同日期但时段相交的配置被 InvalidParameter「定时扩缩容配置时间重叠」拒绝。连续多天同一时段必须写成一条 StartDate→EndDate + 单个 StartTime/EndTime",
+    "发布任务运行中提交配置被拒：ResourceInUse「当前已有部署发布任务运行中」",
+    "配置变更会滚出新版本但复用同一镜像；纯定时变更 TaskId=0，不滚版本"
+  ],
+  "applied_schedule": {
+    "as_of": "2026-12-06 05:47:25",
+    "TimerScale": [{"CycleType": "day", "StartDate": "2026-12-06", "EndDate": "2026-12-08", "StartTime": "07:30:00", "EndTime": "20:00:00", "ReplicaNum": 1}],
+    "readback_verified": true,
+    "spec": {"Cpu": 0.5, "Mem": 1, "MinNum": 0, "MaxNum": 1, "InitialDelaySeconds": 2},
+    "warm_hours": 37.5,
+    "points_per_hour": 59.5,
+    "estimated_points": 2231.25,
+    "budget": {
+      "cycle": "2026-12-06 ~ 2027-01-06",
+      "total_credits": 3000,
+      "reported_used_at_05_00": 124.5,
+      "reported_breakdown": {"EKS/CPU": 56.25, "EKS/Mem": 65.45, "NAT/Flux": 1.42, "Gateway": 1.38},
+      "reserve_after_schedule": "约 450–500 点（07:48 复测口径，见 credits_check），留给 12/9–12/11 的冷启动会话与决赛当天",
+      "note": "官方用量统计延迟不超过 2 天；12/8 拿到真实用量后再决定是否把窗口延到 12/9–12/11。EnableOverrun=false，点数耗尽是停服不是降级，所以必须留余量。"
+    }
+  },
+  "edge_tests": {
+    "purpose": "只证明「窗口内保住」不够，还要证明「窗口外真的缩容到零」与「窗口开始时零访问也能自动拉起」。",
+    "config_change_at": "2026-12-06 05:47:25（把 05:00–06:30 测试窗口换成 07:30–20:00 正式窗口）",
+    "pod_observations": [
+      {"t": "05:47:33", "TotalCount": 1, "pods": ["radar-006-7758ff489b-dwt2z (04:57:39)"]},
+      {"t": "05:49:06", "TotalCount": 0, "note": "下沿：撤掉覆盖当前时刻的窗口后 101 秒即缩容到零"},
+      {"t": "06:03:38", "TotalCount": 0},
+      {"t": "06:27:14", "TotalCount": 0, "note": "窗口外持续为零，不烧点"},
+      {"t": "07:30:42", "TotalCount": 1, "pods": ["radar-006-7758ff489b-dqz7l (CreateTime 2026-12-06 07:30:00, Pending)"], "note": "上沿：窗口开始整点自动创建实例，期间零域名访问"},
+      {"t": "07:32:14", "TotalCount": 1, "pods": ["radar-006-7758ff489b-dqz7l (Running)"]},
+      {"t": "07:47:39", "TotalCount": 1}
+    ],
+    "warm_latency_after_window_start": {
+      "measured_at": "2026-12-06 07:48:02",
+      "GET /": [0.305, 0.159, 0.141],
+      "GET /api/health": [0.156],
+      "unit": "秒",
+      "note": "窗口内首访即 200，无冷启动等待"
+    },
+    "conclusion": "上下沿都成立：窗口外缩容到零、窗口开始时零访问自动拉起、拉起后首访 0.14–0.30 秒。Pod CreateTime 恰为 07:30:00，再次确认按北京时间解释。"
+  },
+  "credits_check": {
+    "measured_at": "2026-12-06 07:48",
+    "reported_used": 302.51,
+    "breakdown": {"EKS/CPU": 138.04, "EKS/Mem": 160.62, "NAT/Flux": 2.31, "Gateway": 1.54},
+    "instance_hours_implied": 5.02,
+    "remaining_warm_hours_in_schedule": 37.2,
+    "projected_total": "约 2515 点",
+    "projected_reserve": "约 450–500 点（官方用量统计延迟不超过 2 天，实际可能更高，故不卡上限）"
+  },
+  "pending_checks": [
+    "2026-12-06 20:00 窗口结束后应在 30 分钟闲置后缩容到零（当日下沿，方法同上）",
+    "2026-12-07 07:30 验证 CycleType=day 在多日区间内确实每日重复（今日已证单日生效）"
+  ]
+}

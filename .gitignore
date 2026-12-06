@@ -1,0 +1,60 @@
+# 密钥与本地配置（切勿提交）
+backend/.env
+.env
+*.env
+# `*.env` 只挡后缀，挡不住上云配环境变量时顺手建的 .env.local / .env.production / .env.bak
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# 运行时
+*.log
+server.log
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+# 开发库与采集产物：138 MiB 开发库含 113 组织 / 27 陈旧账号，绝不进仓库或镜像
+backend/data/
+data/
+.zip_inventory.txt
+*.zip
+
+# 提取的赛事原文（本地参考，非作品代码）
+competition_text.txt
+
+# 研究阶段抓取的网页/脚本（不可信scratch，非作品代码）
+_web_research/
+_research_tools/
+_viz_research/
+
+# 语料扩写的中间分片（已装配进 backend/saas/seed_corpus.json，非交付物）
+_corpus_v10/
+_corpus_v11/
+
+# 一次性核对脚本与旧原型（非交付物）
+_tmp_check_g0/
+_work_chagee_a/
+frontend/
+# 本地工具配置（预览/权限），非交付物
+.claude/
+
+# 部署暂存目录（由 scripts/build_deploy_staging.py 生成，非源码）
+deploy_staging/
+
+# 语料重建的中间备份（rebuild_real_corpus.py 生成的 .bak864 等）：
+# 旧版语料，公开会制造「两份语料」的口径冲突，且 3 MiB 死数据不该进永久历史。
+*.bak
+*.bak[0-9]*
+*.json.bak*

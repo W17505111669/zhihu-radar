@@ -1,0 +1,101 @@
+{
+  "base": "https://radar-360658-11-1436006948.sh.run.tcloudbase.com",
+  "results": [
+    {
+      "no": 1,
+      "name": "首页直开（非下载/非证书错/非登录墙）",
+      "status": "PASS",
+      "detail": "HTTP 200, 3985B, 0.2s, 含标题=True"
+    },
+    {
+      "no": "1b",
+      "name": "7 个静态资源全 200",
+      "status": "PASS",
+      "detail": "{\"/styles.css\": 200, \"/app.js\": 200, \"/pages.js\": 200, \"/intel.js\": 200, \"/copilot.js\": 200, \"/intel.css\": 200, \"/copilot.css\": 200}"
+    },
+    {
+      "no": 2,
+      "name": "离线演示智库一键进入 → 演示空间",
+      "status": "PASS",
+      "detail": "HTTP 200, 0.87s, mentions.total=300, corpus_total=2790"
+    },
+    {
+      "no": 3,
+      "name": "真实语料体验 → 条数与随包语料一致且带真实链接",
+      "status": "PASS",
+      "detail": "HTTP 200, 1.96s, total=2959（随包语料 2959）, 首页100条中真实链接=100, demo_total=0"
+    },
+    {
+      "no": 4,
+      "name": "「只看高质量」筛选生效",
+      "status": "PASS",
+      "detail": "演示空间 300 → 142"
+    },
+    {
+      "no": 5,
+      "name": "演示组织热榜无密钥时显式标注离线演示（不冒充真实）",
+      "status": "PASS",
+      "detail": "HTTP 200, 100 条, is_demo=100, 带url=0, seeded_demo=False, notice=离线演示智库 · 原创虚构内容，非真实知乎抓取；条目 url 一律留空。真实数据…"
+    },
+    {
+      "no": "5b",
+      "name": "真实热榜缺失字段为 null 而非补 0",
+      "status": "PASS",
+      "detail": "30 条真实热榜中 heat=null 的 30 条（接口未返回，前端印「热度未提供」）"
+    },
+    {
+      "no": "5c",
+      "name": "真实组织热榜：有密钥必为真实榜单 / 无密钥必为空态（都不许虚构）",
+      "status": "PASS",
+      "detail": "已配知乎密钥：refresh HTTP 200，拉到 30 条，真实 30/30，真实链接 30/30，零虚构"
+    },
+    {
+      "no": "5d",
+      "name": "真实空间三条写入口全部拒绝虚构注入（热榜零 is_demo）",
+      "status": "PASS",
+      "detail": "{\"hot-refresh\": {\"http\": 200, \"real_org\": null, \"count\": 30, \"demo\": false}, \"hot-after\": 30, \"hot-after-demo\": 0, \"monitor-run-demo\": 400, \"hot-radar-demo\": 400}"
+    },
+    {
+      "no": 6,
+      "name": "AI 无密钥优雅降级（无 5xx，4xx 点名缺密钥）+ 演示路径 200",
+      "status": "PASS",
+      "detail": "{\"真实路径\": {\"副驾驶\": {\"http\": 200, \"s\": 13.31}, \"机会雷达\": {\"http\": 200, \"s\": 4.63}, \"红蓝对抗\": {\"http\": 200, \"s\": 19.42}, \"作战卡\": {\"http\": 200, \"s\": 0.48}}, \"演示路径\": {\"机会雷达-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.18}, \"红蓝对抗-演示\": {\"http\": 200, \"ok\": true, \"s\": 0.16}}}"
+    },
+    {
+      "no": 8,
+      "name": "两个会话同时一键体验都能进",
+      "status": "PASS",
+      "detail": "HTTP [200, 200]"
+    },
+    {
+      "no": "8b",
+      "name": "跨出口 IP 限流分桶（需手机流量/第二网络）",
+      "status": "SKIP",
+      "detail": "脚本单机无法造第二个出口 IP，未验证"
+    },
+    {
+      "no": 7,
+      "name": "375px 零水平溢出（浏览器实测，见下）",
+      "status": "SKIP",
+      "detail": "本脚本不覆盖。已用浏览器对**同一份 deploy_staging 字节**在 375×812 实测：documentElement.scrollWidth == clientWidth == 375，落地页与登录后的提及明细页均无横向溢出；超宽元素全部落在可横滚导航条或 position:fixed 的关闭态抽屉内。公网 URL 本身未做浏览器视口实测。"
+    },
+    {
+      "no": 9,
+      "name": "稳定性抽检 24 次请求",
+      "status": "PASS",
+      "detail": "24 次请求，失败 0，>3s 慢请求 0"
+    },
+    {
+      "no": 10,
+      "name": "公布测试账号可登录且有语料",
+      "status": "PASS",
+      "detail": "HTTP 200, 1.28s, mentions.total=300"
+    },
+    {
+      "no": 11,
+      "name": "危机事件同品牌 + ≤90 天窗 + 只收多帖事件",
+      "status": "PASS",
+      "detail": "HTTP 200, 簇 2766 / 多帖 140, 展示 12, 跨品牌 0, 超90天 0, 单条上榜 0, 覆盖 0.015"
+    }
+  ]
+}

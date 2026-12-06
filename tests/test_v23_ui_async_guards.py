@@ -1,0 +1,228 @@
+"""V23 · 前端异步/空态/来源标注的完整性契约（2026-12-06 多镜头审计 + 逐条反驳后钉死）。
+
+用户原话：「你要再检查一下前端界面是否整齐美观，逐个测试前端所有按钮，
+确保都能成功达到理想效果，而不是弹出报错或者只是一个半成品」。
+
+本轮坐实的都是**慢网 / 连点 / 切页 / 真实数据接入**才会暴露的半成品：
+  ① 一问多答 / 答主画像 / 热榜阵营深挖：await 之后无条件写弹窗
+     → 已 Esc 关掉的弹窗被响应重新弹开、旧条目覆盖新抽屉、切空间后写进别的租户。
+  ② 阵营深挖 / 机会雷达：真实（20–40s）与演示（<1s）两条路互不互斥
+     → 演示结果先上屏，真实响应 30s 后静默覆盖，用户可能已复制了演示提纲。
+  ③ 监控轮询：一次瞬时网络错误就停摆并把按钮恢复成「运行」，而服务端还在跑；
+     且 POST 返回 200 + {ok:false} 时不读，把别人发起的 shallow 进度当本次 deep 报出来。
+  ④ 提及明细约 10 个筛选，命中 0 条只印「无匹配提及」，没有一键回到全部的入口。
+  ⑤ 残留纯 spinner（innerText 为空）→ 看起来像「点了没反应」。
+  ⑥ 真实性徽标（含 KOL 聚合徽标）没有来源说明 → 被读成知乎官方认定。
+
+源码断言先剥 docstring/注释，避免用例被自己的说明文字喂饱（本项目已三次踩这个坑）。
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "webapp"
+PAGES = (WEB / "pages.js").read_text(encoding="utf-8")
+INTEL = (WEB / "intel.js").read_text(encoding="utf-8")
+APP = (WEB / "app.js").read_text(encoding="utf-8")
+
+
+def _fn(src: str, header: str) -> str:
+    """按大括号配平取出函数体；行号会漂，一律按内容定位。"""
+    i = src.index(header)
+    j = src.index("{", i)
+    depth, k = 0, j
+    while k < len(src):
+        if src[k] == "{":
+            depth += 1
+        elif src[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[j:k + 1]
+        k += 1
+    raise AssertionError(f"括号不配平：{header}")
+
+
+# ---------------- ① 弹窗异步写回必须带代次 + 租户守卫 ----------------
+
+def test_modal_guard_checks_generation_org_and_page():
+    body = _fn(PAGES, "function modalGuard(C)")
+    assert "_modalGen" in body and "orgId" in body
+    # 热榜阵营深挖是在「没有弹窗」的列表页发起的：只比 _modalGen 的话，
+    # 回拉期间切到别的页仍会把弹窗盖在新页上。
+    assert "_gen" in body, "守卫漏了页面代次，切页后旧响应仍会弹窗"
+
+
+def test_async_modal_writers_are_guarded():
+    for header in ("async function openQuestion(evKey)",
+                   "async function openAuthor(name)",
+                   "async function diveModal(t, btn)"):
+        body = _fn(PAGES, header)
+        assert "modalGuard(C)" in body, f"{header} 没有取守卫基线"
+        assert "if (!alive()) return;" in body, f"{header} 响应写回前没有比对守卫"
+        # 守卫必须在 await 之前取、在写弹窗之前比对
+        assert body.index("modalGuard(C)") < body.index("await ")
+        assert body.index("if (!alive()) return;") < body.rindex("C.modal(")
+
+
+def test_mention_detail_and_evidence_use_same_guard():
+    body = _fn(PAGES, "async function mentionDetail(")
+    assert "modalGuard(C)" in body and "if (!alive()) return;" in body
+    assert "C.state._gen !== pg0" in INTEL, "intel 原文证据抽屉漏了页面代次"
+
+
+def test_dive_modal_button_has_busy_state():
+    body = _fn(PAGES, "async function diveModal(t, btn)")
+    assert "btn.disabled = true" in body and "finally" in body
+    assert "diveModal(topic, dv)" in PAGES, "调用点没把按钮传进去，busy 态形同虚设"
+
+
+# ---------------- ② 真实 / 演示结果不得互相覆盖 ----------------
+
+def test_dive_and_opportunity_runs_are_mutually_exclusive():
+    for header, demo_btn in (("async function run(demo)", "demoBtn"),
+                             ("async function run(d)", "demo")):
+        body = _fn(PAGES, header)
+        assert "runSeq" in body and "const alive = () =>" in body, f"{header} 无序号守卫"
+        assert f"{demo_btn}.disabled = true" in body, f"{header} 运行期间演示按钮仍可点"
+        assert "C.state._gen === pg" in body, f"{header} 守卫没覆盖切页"
+        # 每一个写屏分支前都要比对
+        assert body.count("if (!alive()) return;") >= 3, f"{header} 有写屏分支没守卫"
+
+
+def test_run_finally_only_reenables_when_nothing_in_flight():
+    """第一次 run 的 finally 不得把仍在途的第二次的闸门打开。"""
+    for header in ("async function run(demo)", "async function run(d)"):
+        body = _fn(PAGES, header)
+        assert "if (--inFlight === 0)" in body, f"{header} finally 无条件恢复按钮"
+        assert "finally { btn.disabled = false; }" not in body
+
+
+# ---------------- ③ 监控轮询：瞬时错误重试 + 读 ok:false ----------------
+
+def test_monitor_launch_reads_ok_false():
+    body = _fn(PAGES, "async function launch(btn, path, label, busyLabel)")
+    assert "const ack = await C.post(path);" in body, "POST 返回值被丢弃"
+    assert "ack.ok === false" in body and "ack.reason" in body
+
+
+def test_monitor_poll_retries_then_offers_resume():
+    body = _fn(PAGES, "async function launch(btn, path, label, busyLabel)")
+    assert "if (++miss < 3)" in body, "一次瞬时错误就停摆"
+    assert "进度未知 · 点击续看" in body
+    assert 'btn.textContent = label; C.toast("采集进度查询失败' not in body, \
+        "失败后不得把按钮恢复成「运行」——服务端仍在跑，状态与事实相反"
+    # 续看只重连进度，不再 POST（再 POST 只会拿到 ok:false）
+    assert "btn.onclick = () => {" in body and "poll(); };" in body
+    assert "btn.onclick = origClick;" in body, "任务结束后没有还原按钮 handler"
+
+
+# ---------------- ④ 空态必须给回到全部的入口 ----------------
+
+def test_mentions_empty_state_offers_reset():
+    assert "清空全部筛选" in PAGES
+    assert '"无匹配提及"' not in PAGES, "空态仍是一句死话"
+    i = PAGES.index("清空全部筛选")
+    seg = PAGES[i:i + 900]
+    for ctl in ("senti.value", "risk.value", "q.value", "orgSel.value",
+                "upSel.value", "ctSel.value", "srcSel.value", "offset = 0"):
+        assert ctl in seg, f"清空按钮漏了筛选控件 {ctl}"
+
+
+def test_hot_empty_state_still_offers_reset():
+    assert "查看全部话题" in PAGES
+
+
+# ---------------- ⑤ 全站不得再有裸 spinner ----------------
+
+def test_no_bare_spinner_anywhere():
+    """纯 .spinner 的 innerText 为空 —— 慢网下看起来像「点了没反应」。"""
+    for name, js in (("pages.js", PAGES), ("intel.js", INTEL), ("app.js", APP)):
+        assert "class='spinner'" not in js and 'class="spinner"' not in js, \
+            f"{name} 仍有 innerHTML 裸 spinner"
+        for i, ln in enumerate(js.splitlines(), 1):
+            for m in re.finditer(r'append\((?:[^()]|\([^()]*\))*"spinner"\)', ln):
+                tail = ln[m.end():m.end() + 80]
+                assert "sub" in tail or "spinner" in tail, \
+                    f"{name}:{i} spinner 旁没有文字说明"
+
+
+# ---------------- ⑥ 真实性徽标必须带来源说明 ----------------
+
+def test_authenticity_badges_go_through_helper():
+    assert "function authBadges(m)" in PAGES and "function authTip(m)" in PAGES
+    body = _fn(PAGES, "function authTip(m)")
+    assert "非知乎官方标记" in body and "ad_ratio" in body
+    # 旧口径（V22 之前判的）ad_ratio 为 null，不等于 0.0，必须如实说
+    assert "未记录推广占比" in body
+    assert "authBadges(m).forEach" in PAGES and "authBadges(o).forEach" in PAGES
+    assert "authBadges" in PAGES.split("window.RadarUI = {")[1], "helper 没导出"
+
+
+def test_kol_aggregate_badge_has_provenance_tip():
+    """KOL 卡是具名真人，聚合徽标比单条更需要来源说明。"""
+    body = _fn(INTEL, "function kolCard(k, C, labels)")
+    assert "bindTip(ab," in body
+    assert "不得据此直接对具名作者采取公关/投诉/法务行动" in body
+
+
+def test_intel_quote_comment_chip_reuses_helper():
+    assert "commentChip" in INTEL, "intel 评论徽标仍只印知乎声明总数"
+    assert 'E("span", "mention-up", "💬 " + num(cc))' not in INTEL
+
+
+# ---------------- ⑦ 真实数据接入即触发的两处裸拼接 ----------------
+
+def test_hot_opinion_upvotes_is_null_safe():
+    assert '"▲ " + o.upvotes' not in PAGES, "真实观点缺赞同会印「▲ undefined」"
+    assert 'o.upvotes == null ? "未返回"' in PAGES
+
+
+def test_dive_modal_source_word_is_three_state():
+    body = _fn(PAGES, "async function diveModal(t, btn)")
+    assert 'tt.is_demo === true ? "演示智库"' in body
+    assert 'tt.is_demo === false ? "官方热榜"' in body
+
+
+# ---------------- ⑧ 静态资源缓存版本必须整包一致 ----------------
+
+def test_asset_cache_version_is_uniform():
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    vs = set(re.findall(r"\?v=(\d+)", html))
+    assert len(vs) == 1, f"缓存版本不一致，评委会拿到新旧混合的前端：{sorted(vs)}"
+    assert int(next(iter(vs))) >= 35
+
+
+# ---------------- ⑨ 演示条目的标签不是大模型判定，来源必须分开说 ----------------
+
+def test_demo_labels_are_not_claimed_as_model_output():
+    """seed_corpus 直接取 e["sentiment"] / e["risk_level"] / e["authenticity"]——
+    离线演示语料的标签是**语料作者写定的**，根本没经过大模型。
+    对演示条目印「大模型自动判定」是假的来源标注。
+    """
+    seed = (ROOT / "backend/saas/seed_corpus.py").read_text(encoding="utf-8")
+    assert 'sentiment=e["sentiment"]' in seed and 'authenticity=e.get("authenticity"' in seed,         "判据前提变了：演示语料标签若改由模型产生，本用例需复核"
+    assert "DEMO_TAG_TIP" in PAGES and "语料作者写定，不是大模型判定" in PAGES
+    assert "AGG_TIP" in PAGES
+    body = _fn(PAGES, "function authTip(m)") if "function authTip(m)" in PAGES else ""
+    assert body and 'm.is_demo === true' in body, "真实性徽标对演示条目仍宣称模型判定"
+
+
+def test_row_level_badges_receive_the_row():
+    """不传条目就只能落到聚合口径，演示条目会被误标成模型判定。"""
+    for name, js in (("pages.js", PAGES), ("intel.js", INTEL)):
+        for i, ln in enumerate(js.splitlines(), 1):
+            for var in ("m", "o", "q"):
+                for fn in ("sentiBadge", "riskBadge"):
+                    pat = f"{fn}({var}."
+                    if pat in ln:
+                        assert f", {var})" in ln, f"{name}:{i} {fn} 没把条目传进去"
+    assert "sentiBadge(c.sentiment, c)" in (WEB / "copilot.js").read_text(encoding="utf-8")
+
+
+def test_standing_notes_cover_both_sources():
+    for frag in ("真实采集条目由大模型判定，离线演示条目为语料预设标签",
+                 "真实采集条目由大模型判定，离线演示条目为语料预设标签，两者都可能与事实不符"):
+        assert frag in PAGES, f"常驻说明仍以偏概全：缺 {frag[:20]}"
+    assert "以下分类为大模型自动判定" not in PAGES

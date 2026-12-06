@@ -1,0 +1,55 @@
+{
+  "snapshot_at_local": "2026-12-06T15:28:53+08:00",
+  "corpus_generated_at": "2026-12-05T19:47:09.796498+00:00",
+  "analysis_model": "qwen-max",
+  "quality_gate": {
+    "min_chars": 500,
+    "need_interaction": true,
+    "per_space": 375,
+    "deep_display_chars": 1000,
+    "brand_relevance_gate": "标题命中品牌/无歧义别名，或正文出现 >=2 次"
+  },
+  "notice": "本文件由 scripts/check_corpus_snapshot.py --write 现算生成；所有条数/字数/链接覆盖均可从随包 backend/saas/real_corpus.json 零额度复算。",
+  "total": 2959,
+  "unique_external_id": 2959,
+  "spaces": {
+    "dji": 375,
+    "insta360": 375,
+    "xpeng": 375,
+    "xiaomi": 375,
+    "huawei": 375,
+    "mihoyo": 375,
+    "chagee": 334,
+    "feishu": 375
+  },
+  "space_count": 8,
+  "ge500": 2959,
+  "ge1000": 2800,
+  "chars_mean": 1039.5,
+  "chars_max": 6677,
+  "chars_min": 500,
+  "real_zhihu_url": 2959,
+  "comments_loaded": 4089,
+  "posts_with_comments": 1704,
+  "comments_total_declared": 4089,
+  "harvest_ledger_snapshot": {
+    "real_harvest_state.json": {
+      "calls": 1040,
+      "kept": 0
+    },
+    "real_global_state.json": {
+      "calls": 459
+    },
+    "real_expand_state.json": {
+      "calls_z": 3037,
+      "calls_g": 4139
+    },
+    "real_burn_state.json": {
+      "calls": 2418
+    },
+    "real_burn_global_state.json": {
+      "calls": 1295
+    }
+  },
+  "ledger_caveat": "台账为累计调用次数快照；本文件记录的是快照时刻的值，不是后续新增采集的终值。"
+}
