@@ -74,7 +74,8 @@ class Settings:
     VERSION = "1.0.0"
     ENV = ENV                      # 原始值，仅用于展示/日志；判定一律用 IS_PROD
     IS_PROD = _IS_PROD             # 生产判定唯一口径（大小写不敏感 + prod 别名 + 去空白）
-    # 数据库：默认 SQLite（零运维），生产可换 PostgreSQL（DATABASE_URL）
+    # 数据库：默认 SQLite（零运维）。换 PostgreSQL 需先补驱动——requirements 里没有
+    # psycopg/asyncpg，直接改 DATABASE_URL 会 import 期崩，属待做增量而非现成能力。
     DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(Path(__file__).parent.parent / 'data' / 'radar.db').as_posix()}")
     # 认证
     JWT_SECRET = _jwt_secret

@@ -1,4 +1,8 @@
-"""数据库层：SQLAlchemy 2.0 引擎/会话/基类。SQLite 默认，PostgreSQL 可换。"""
+"""数据库层：SQLAlchemy 2.0 引擎/会话/基类。SQLite 默认。
+
+换 PostgreSQL 是**未实现的设想**：requirements 里没有任何 PG 驱动（psycopg/asyncpg），
+直接把 DATABASE_URL 改成 postgresql:// 会在 import 期崩。要换必须先补驱动。
+"""
 from __future__ import annotations
 
 import json
