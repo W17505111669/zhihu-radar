@@ -936,7 +936,7 @@
     if (r.elapsed_ms != null) host.append(E("div", "sub", "本轮多智能体对抗耗时 " + (r.elapsed_ms / 1000).toFixed(1) + "s" + (r.facts_used ? " · 已注入官方事实卡" : "")));
     // 事实卡缺席必须说清原因（知识库额度耗尽 / 无命中 / 未配置），不能静默降级让用户以为产品没做
     if (!r.facts_used && r.fact_note) host.append(E("div", "sub ov-warn", "⚠ " + r.fact_note));
-    if (C) renderWarRoom2(host, r, C);
+    if (C) renderWarRoom2(host, r, C, hc, hcExisting);
   }
 
   // ---------- 作战室 2.0：Round 3 精准补刀 + 四渠道弹药包 + 历史存档 ----------
@@ -951,7 +951,7 @@
     return b;
   }
 
-  function renderWarRoom2(host, r, C) {
+  function renderWarRoom2(host, r, C, hc, hcExisting) {
     const wrap = E("div", "card rt2"); wrap.style.marginTop = "16px";
     wrap.append(E("div", "card-h", "🎯 作战室 2.0 · 精准补刀与四渠道弹药"));
     const unresolved = (r.round2_retest || []).filter(x => !x.resolved).map(x => x.persona);
