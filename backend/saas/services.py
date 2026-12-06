@@ -1004,7 +1004,10 @@ def report_markdown(rep: Report) -> str:
     b = s.get("brief")
     if b:
         gr = b.get("grounding_rate")
-        lines += ([f"> 原文接地率 {round(gr*100)}%"] if gr is not None else []) + ["", "## 核心舆情综述", b.get("overview", ""), "", "## 负面根因（附原文佐证）"]
+        # 与 HTML 战报同文案：模板草稿必须标明，否则导出后与真大模型简报无法区分。
+        tpl = (["> 模板草稿 · 非大模型生成（公关话术为预置模板，需人工改写后再用）"]
+               if (b.get("source") == "template" or s.get("brief_source") == "template") else [])
+        lines += ([f"> 原文接地率 {round(gr*100)}%"] if gr is not None else []) + tpl + ["", "## 核心舆情综述", b.get("overview", ""), "", "## 负面根因（附原文佐证）"]
         for rc in b.get("root_causes", []):
             lines.append(f"- **{rc.get('cause','')}**" + (f"　原文：「{rc['quote']}」" if rc.get("quote") else ""))
         lines += ["", "## 竞品攻防对比"]

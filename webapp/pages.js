@@ -36,23 +36,35 @@
       return ["离线演示语料的预设标签", "内容为原创虚构，非真实采集",
               "标签由语料作者写定，不是大模型判定，也没有推广占比估计"];
     }
-    const lines = ["大模型估比例 · 代码按阈值定档", "非知乎官方标记，非人工核实结论"];
     const r = m.ad_ratio;
-    if (typeof r === "number" && isFinite(r)) {
+    const hasRatio = typeof r === "number" && isFinite(r);
+    // 没有比例的条目是旧口径判的：档位来自模型直接给标签，不是代码按阈值算的。
+    // 对它们也印「代码按阈值定档」是假的机制说明，必须换头。
+    const lines = [hasRatio ? "大模型估比例 · 代码按阈值定档" : "旧口径判定 · 模型直接给档位，未按比例阈值复算",
+                   "非知乎官方标记，非人工核实结论"];
+    if (hasRatio) {
       lines.push("推广意群占有效篇幅 " + Math.round(r * 100) + "%（含推广成分 ≥10% / 疑似软广 ≥50%）");
       (Array.isArray(m.ad_evidence) ? m.ad_evidence : []).filter(Boolean).slice(0, 3)
         .forEach(x => lines.push("原文证据：" + excerpt(String(x), 60)));
     } else {
-      lines.push("本条为旧口径判定，未记录推广占比");
+      lines.push("模型两次未能给出原文逐字证据，已退回最初标签并清空比例与证据");
+      lines.push("未记录推广占比 —— 缺失不等于 0%");
     }
     if (m.authenticity_reason) lines.push(String(m.authenticity_reason));
     return lines;
   }
+  // 档位色阶必须与 intel.js 的 AUTH_CLS 一致：疑似水军比疑似软广重、反串最重。
+  // 一律 r-medium 会把三档拍平成同一个琥珀色（演示语料里有 103 条水军 + 145 条反串）。
+  const AUTH_CLS = { suspected_ad: "r-medium", suspected_troll: "r-high", sarcasm: "r-critical" };
   function authBadges(m) {
     const a = (m || {}).authenticity, out = [];
     if (a && a !== "real_user") {
-      const b = badge("r-medium", AUTH_CN[a] || a); bindTip(b, () => authTip(m)); out.push(b);
-    } else if (a === "real_user" && m.has_ad_component) {
+      const b = badge(AUTH_CLS[a] || "r-medium", AUTH_CN[a] || a); bindTip(b, () => authTip(m)); out.push(b);
+    }
+    // 独立 if，不是 else-if：authenticity.decide 允许「反串/水军 + 含推广成分」合法并存，
+    // else-if 会把软标短路掉，徽标层面与 authTip 里的比例对不上。
+    // suspected_ad 已蕴含推广，不重复挂。
+    if (m.has_ad_component && a !== "suspected_ad") {
       // 含推广成分但仍算真实用户：只加中性软标，**绝不降级成软广**。
       const b = badge("s-neutral", "含推广成分"); bindTip(b, () => authTip(m)); out.push(b);
     }
@@ -79,8 +91,11 @@
   }
   function hideTip() { if (_tip) _tip.classList.remove("on"); }
   function bindTip(el, linesFn) {
-    el.addEventListener("mouseenter", e => showTip(linesFn(), e.clientX, e.clientY));
-    el.addEventListener("mousemove", e => showTip(linesFn(), e.clientX, e.clientY));
+    // stopPropagation：外层容器（如情报中心 quoteRow 整行）也绑了 tip，
+    // 冒泡上去会让外层的 handler 后跑并覆盖内层——悬停真实性徽标却显示整行的提示。
+    // 最内层元素的 tooltip 应当胜出，这是通用正确行为，不是给某处打补丁。
+    el.addEventListener("mouseenter", e => { e.stopPropagation(); showTip(linesFn(), e.clientX, e.clientY); });
+    el.addEventListener("mousemove", e => { e.stopPropagation(); showTip(linesFn(), e.clientX, e.clientY); });
     el.addEventListener("mouseleave", hideTip);
   }
 
@@ -171,7 +186,7 @@
       const c = S("circle", { cx, cy, r, fill: col, "fill-opacity": .22, stroke: col, "stroke-width": 2 });
       c.style.cursor = "pointer"; c.style.transition = "fill-opacity .15s";
       const votes = typeof p.upvotes === "number" ? "▲" + p.upvotes : "▲未返回";
-      const lines = ["@" + (p.author || "未返回"),
+      const lines = [(p.author ? "@" + p.author : "作者未返回"),
         (p.stance || "") + " · " + votes + (basis === "answers" ? " · 该阵营 " + (rpNum(p.answer_count) || 1) + " 条回答" : ""),
         p.quote || ""];
       c.addEventListener("mouseenter", e => { c.setAttribute("fill-opacity", .45); showTip(lines, e.clientX, e.clientY); });
@@ -247,6 +262,9 @@
   const rpNum = n => { const v = Number(n); return isFinite(v) && v > 0 ? Math.floor(v) : 0; };
   const rpFmt = n => n >= 1e8 ? (n / 1e8).toFixed(1) + " 亿" : n >= 1e4 ? (n / 1e4).toFixed(1) + " 万" : String(n);
   const rpSep = n => Number(n).toLocaleString("zh-CN");   // 互动数字要精确到个位，不做万/亿缩写
+  // 观点称谓必须跟着实际数据走：question_answers 给的是 ~200 字**摘要**且无赞同数，
+  // 叫「高赞长文」是两处假话（既不高赞、也不长）。虚构语料的观点确实是长文，保持原称谓。
+  const opWord = arr => (arr || []).some(o => o && o.is_summary) ? "条回答摘要" : "条高赞长文";
   // 摘要：压掉段落空白后按字数截断。卡片里只放摘要，全文点开看（避免上千字铺满页面）
   function excerpt(t, n) { const s = rpStr(t).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; }
   // 字数徽标：≥500 才叫长文，其余中性标字数（老语料最长 295 字，不能过度宣称）
@@ -420,10 +438,13 @@
   }
   function authorCard(m, opts) {
     const meta = (m.author_meta && typeof m.author_meta === "object") ? m.author_meta : {};
-    const name = rpStr(m.author) || "知乎用户";
+    // 缺失 ≠ 编造：接口没返回作者时，旧写法兜底成「@知乎用户」——那是个看起来像真名的
+    // 统一马甲，读者会以为真有一个叫这名字的答主。如实标「作者未返回」，且不带 @。
+    const rawName = rpStr(m.author).trim();
+    const name = rawName || "作者未返回";
     const card = E("div", "rp-au"), info = E("div", "rp-au-i"), line = E("div", "rp-au-l");
-    const n = E("span", "rp-au-n", "@" + name);
-    if (!(opts && opts.link === false) && rpStr(m.author).trim()) {
+    const n = E("span", "rp-au-n", rawName ? "@" + rawName : name);
+    if (!(opts && opts.link === false) && rawName) {
       n.classList.add("linky"); n.tabIndex = 0;
       bindTip(n, () => ["点击查看该答主在本库的全部发文与画像"]);
       n.onclick = () => openAuthor(name);
@@ -584,10 +605,12 @@
   function drillRow(m, C) {
     const row = E("div", "dv-row");
     const h = E("div", "dv-row-h");
-    h.append(E("span", "dv-row-a", "@" + (m.author || "知乎用户")));
+    h.append(E("span", "dv-row-a", m.author ? "@" + m.author : "作者未返回"));
     if (m.upvotes != null) h.append(E("span", "mention-up", "▲ " + rpSep(rpNum(m.upvotes))));
     const sb = srcBadge(m); if (sb) h.append(sb);
     h.append(sentiBadge(m.sentiment, m));
+    // 下钻端点用的是完整 _mention 投影，五键都在手里；不画就等于同一库两套说法
+    authBadges(m).forEach(b => h.append(b));
     if (m.is_competitor) h.append(badge("s-neutral", "竞品"));
     const full = rpStr(m.content), flen = fullLen(m);
     row.append(h, E("div", "dv-row-t", excerpt(full, 110)));
@@ -661,7 +684,7 @@
 
   function mentionEl(m, C) {
     const w = E("div", "mention"); const h = E("div", "mention-h");
-    h.append(E("span", "mention-author", "@" + (m.author || "未返回")));
+    h.append(E("span", "mention-author", m.author ? "@" + m.author : "作者未返回"));
     // 缺失 ≠ 0：接口没给赞同就明说「未返回」，绝不显示 ▲0，也不静默省略让用户以为没人赞
     if (m.upvotes != null) h.append(E("span", "mention-up", "▲ " + m.upvotes));
     else { const na = E("span", "mention-up-na", "▲ 未返回"); na.title = "接口未返回赞同数，不代表 0"; h.append(na); }
@@ -1304,7 +1327,7 @@
     return {
       camps, spectrum, key_quotes: quotes, grounding_rate: 1.0, spectrum_basis: hasUp ? "upvotes" : "answers",
       crux: (t && t.summary) || "",
-      sentiment_arc: `共 ${ops.length} 条高赞长文，` + (hasUp ? "影响力加权" : "按条数") + `负面占 ${Math.round(negW / allW * 100)}%`,
+      sentiment_arc: `共 ${ops.length} ${opWord(ops)}，` + (hasUp ? "影响力加权" : "按条数") + `负面占 ${Math.round(negW / allW * 100)}%`,
     };
   }
   // V12：热榜列表在大 limit 下会截断观点条数、每条 content 也只给前缀。
@@ -1363,7 +1386,7 @@
         const w = E("div"); w.append(E("h3", null, "⛏ 阵营深挖 · " + t.title));
         const opN = (tt.opinions || []).length, declared = rpNum(tt.opinion_count) || opN;
         const srcWordT = tt.is_demo === true ? "演示智库" : (tt.is_demo === false ? "官方热榜" : "库内话题");
-        w.append(E("div", "sub", `${srcWordT} · 由该话题自己的 ${opN} 条高赞长文推导` + (declared > opN ? `（原话题共 ${declared} 条）` : "")));
+        w.append(E("div", "sub", `${srcWordT} · 由该话题自己的 ${opN} ${opWord(tt.opinions)}推导` + (declared > opN ? `（原话题共 ${declared} 条）` : "")));
         if (failed) w.append(E("div", "sub ov-warn", "⚠ 完整话题回拉失败，以下阵营仅按已加载的 " + opN + " / " + declared + " 条观点推导，加权负面比可能失真。"));
         w.append(bubbleSpectrum(ins, () => { }));
         const grid = E("div", "grid " + (ins.camps.length === 3 ? "g3" : "g2")); grid.style.marginTop = "12px";
@@ -1407,7 +1430,10 @@
           (topic.opinions || []).forEach(o => {
             const oe = E("div", "hot-op"); const oh = E("div", "hot-op-h");
             const osb = srcBadge(o); if (osb) oh.append(osb);
-            oh.append(E("span", "mention-author", "@" + o.author), E("span", "mention-up", "▲ " + (o.upvotes == null ? "未返回" : rpSep(rpNum(o.upvotes)))), sentiBadge(o.sentiment, o), riskBadge(o.risk_level, o));
+            oh.append(E("span", "mention-author", o.author ? "@" + o.author : "作者未返回"), E("span", "mention-up", "▲ " + (o.upvotes == null ? "未返回" : rpSep(rpNum(o.upvotes)))), sentiBadge(o.sentiment, o), riskBadge(o.risk_level, o));
+            // question_answers 只给 ~200 字摘要：不标「接口摘要」，真实采集绿标 + 「高赞长文」
+            // 会让评委把摘要当全文读。与 mentions 列表的 mentionEl 同一枚徽标。
+            if (o.is_summary) oh.append(badge("r-medium", "接口摘要"));
             const occ = rpCommentCount(o);
             if (occ) oh.append(commentChip(occ, o));
             authBadges(o).forEach(b => oh.append(b));
@@ -1435,7 +1461,7 @@
         paintOps();
         const acts = E("div", "hot-acts");
         if (opCount()) {
-          const label = n => (n ? "▴ 收起" : "▾ 展开") + ` ${opCount()} 条高赞长文`;
+          const label = n => (n ? "▴ 收起" : "▾ 展开") + ` ${opCount()} ${opWord(topic.opinions)}`;
           const exp = E("button", "btn sec sm", label(false));
           exp.onclick = async () => {
             const open = !ops.classList.contains("open");
@@ -1485,7 +1511,7 @@
         d = d || {};
         const items = d.items || [];
         if (!append) {
-          note.textContent = d.notice || (d.zhihu_configured ? "数据来自知乎官方开放接口 hot_list，链接为真实知乎地址。" : "尚未配置 ZHIHU_ACCESS_SECRET，点「刷新热榜」可载入演示话题。");
+          note.textContent = d.notice || (d.zhihu_configured ? "数据来自知乎官方开放接口 hot_list，链接为真实知乎地址。" : "当前为随包真实热榜快照（官方 hot_list 采集）；配置 ZHIHU_ACCESS_SECRET 后点「刷新热榜」可实拉当日榜单。");
           note.style.display = note.textContent ? "" : "none";
           chips.innerHTML = "";
           const mk = (label, val) => { const c = E("button", "chip" + (cat === val ? " on" : ""), label); c.onclick = () => { cat = val; load(); }; return c; };
@@ -1988,7 +2014,17 @@
         const s = r.summary || {}; const card = E("div", "card"); card.style.marginBottom = "16px";
         const hh = E("div", "card-h"); hh.append(E("span", null, (r.title || "决策简报") + " · " + (s.total != null ? s.total : 0) + " 条"));
         // V14：/reports 一直返回完整 summary（含 demo/notice），前端此前一个都不读。
-        if (s.demo) hh.append(badge("s-neutral", "含离线演示语料")); const exp = E("button", "link", "导出 Markdown ↓"); exp.style.cssText = "margin-left:auto;background:none;border:none;cursor:pointer"; exp.onclick = async () => { try { const res = await fetch("/api/v1/reports/" + r.id + "/export", { headers: { Authorization: "Bearer " + C.state.token, "X-Org-Id": C.state.orgId } }); if (!res.ok) throw new Error("导出失败"); const text = await res.text(); const blob = new Blob([text], { type: "text/markdown;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "舆情简报_" + r.id + ".md"; a.click(); URL.revokeObjectURL(a.href); C.toast("已导出 Markdown", "ok"); } catch (e) { C.toast(e.message, "err"); } }; hh.append(exp);
+        if (s.demo) hh.append(badge("s-neutral", "含离线演示语料"));
+        // 与 demo 正交：换真实语料后 demo=false，但正文仍是模板草稿（写死的公关话术）。
+        // 不标注就与真大模型简报完全同形 —— 文案与 HTML 战报 / Markdown 导出三处必须一致。
+        if (s.brief_source === "template" || (s.brief || {}).source === "template") {
+          const tb = badge("s-neutral", "模板草稿 · 非大模型生成");
+          bindTip(tb, () => ["本简报正文由预置模板按库内统计拼装，未调用大模型",
+                             "公关回应话术是模板，需人工改写后再对外使用",
+                             "根因引用逐字取自库内原文，可点开逐条核对"]);
+          hh.append(tb);
+        }
+        const exp = E("button", "link", "导出 Markdown ↓"); exp.style.cssText = "margin-left:auto;background:none;border:none;cursor:pointer"; exp.onclick = async () => { try { const res = await fetch("/api/v1/reports/" + r.id + "/export", { headers: { Authorization: "Bearer " + C.state.token, "X-Org-Id": C.state.orgId } }); if (!res.ok) throw new Error("导出失败"); const text = await res.text(); const blob = new Blob([text], { type: "text/markdown;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "舆情简报_" + r.id + ".md"; a.click(); URL.revokeObjectURL(a.href); C.toast("已导出 Markdown", "ok"); } catch (e) { C.toast(e.message, "err"); } }; hh.append(exp);
         const html = E("button", "btn sm", "📄 导出高管战报 (HTML/PDF)"); html.style.marginLeft = "10px";
         html.onclick = async () => {
           html.disabled = true; html.textContent = "生成中…";

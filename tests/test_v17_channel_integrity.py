@@ -40,11 +40,25 @@ def test_real_org_hot_refresh_never_seeds_fiction(c):
 
 
 def test_demo_org_hot_refresh_still_seeds(c):
-    """反向保险：演示组织的刷新不能被上面的守卫误伤。"""
+    """反向保险：演示组织的刷新不能被上面的守卫误伤。
+
+    换源后未配密钥的演示沙盒刷新灌的是**随包真实 hot_list**，所以 demo 必须是 False、
+    notice 必须是真实采集声明 —— 一律写 demo=True + 虚构声明等于把真实榜单冒充虚构。
+    条数从随包语料现读，不写死某次快照。
+    """
+    from backend.saas import seed_corpus as SC
     H, _ = _login(c, "demo", "a1700002")
     j = c.post("/api/v1/hot-topics/refresh", headers=H).json()
-    assert j["demo"] is True and j["count"] > 0
+    assert j["count"] == len(SC.serve_hot_topics())
+    # 声明必须点**热榜真用的接口**：hot_list + question_answers。
+    # 原来这里断言 == real_corpus.NOTICE，那是 zhihu_search 品牌长文的声明 ——
+    # 数据是对的、接口名是错的，等于对评委作错误的来源声明（2026-12-06 修）。
+    assert j["demo"] is False and j["notice"] == SC.serve_hot_notice(0, 1)
+    assert "hot_list" in j["notice"] and "zhihu_search" not in j["notice"]
     assert not j.get("real_org")
+    d = c.get("/api/v1/hot-topics?limit=5", headers=H).json()
+    assert d["items"]
+    assert all(x["is_demo"] is False and "zhihu.com" in (x["url"] or "") for x in d["items"])
 
 
 def test_real_org_monitor_run_demo_rejected(c):
@@ -171,11 +185,28 @@ def test_real_crisis_events_have_brand_and_time_bounds(c):
 
 
 def test_demo_crisis_events_not_regressed(c):
-    """演示语料单品牌、跨度短，切分后必须仍是原 key（零回归）。"""
+    """演示组织现在装的是真实 dji 历史快照（event_key 全空），聚类走 evt_auto_* 自动键。
+
+    旧口径「单品牌短跨度 → 切分后仍是原 key（零回归）」已不成立：真实发布跨 2016→2026，
+    自动簇**必须**按时间窗切开，否则一个「危机事件」会横跨十年、把无关讨论谎报成同一波发酵。
+    所以判据反转为「全是自动键 + 必须出现切分后缀 + 单品牌 + 跨度与时间线自洽」。
+    """
+    from backend.saas import intelligence as I
     H, _ = _login(c, "demo", "a1700008")
     d = c.get("/api/v1/intelligence/events", headers=H).json()
-    assert d["events"]
-    assert all("#" not in e["key"] for e in d["events"]), [e["key"] for e in d["events"]]
+    evs = d["events"]
+    assert evs
+    assert d["demo_count"] == 0, "演示组织装的已是真实语料，不得再报虚构行"
+    # 接口不提供事件标识 → 只允许自动键，绝不凭空造出「采集侧已判定的事件」
+    assert all(re.fullmatch(r"evt_auto_[^#]+(?:#\d+)?", e["key"]) for e in evs), [e["key"] for e in evs]
+    assert any("#" in e["key"] for e in evs), "真实历史跨年，自动簇必须被时间窗切开"
+    # 跨度上限从产品常量现读；span_days 是**含首尾的天数**，切分判据用的是差值，故 +1
+    cap = I._AUTO_MAX_SPAN_DAYS + 1
+    for e in evs:
+        assert e["brand_count"] <= 1, (e["key"], e["brand_count"], e["name"])
+        assert e["span_days"] <= cap, (e["key"], e["span_days"])
+        assert e["active_days"] <= e["span_days"]
+        assert len(e["timeline"]) == e["active_days"]
 
 
 def test_crisis_board_only_lists_multi_post_events(c):

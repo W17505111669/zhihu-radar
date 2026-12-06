@@ -223,4 +223,7 @@
   .in-sel-wrap{margin-right:0;width:100%}
   .in-ev-act .btn{flex:1}
   .in-num-v{font-size:19px}
+  /* 证据展开钮实测 26×26px，手机上点不中；它是「看原文证据」的唯一入口。
+     只放大命中区，图标字号不变。 */
+  .in-ev-tg{width:36px;height:36px;flex:0 0 36px}
 }

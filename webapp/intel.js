@@ -93,6 +93,10 @@
       // 固定键表重建对象时漏掉它，前面补的键会在这里被吞掉，抽屉里仍然零标注。
       // 保持 undefined 透传（不默认 false）：缺键时三态徽标不渲染，绝不替它断言「真实采集」。
       is_demo: q.is_demo,
+      // V24 真实性五键：第四道吞键点。同样 undefined 透传，绝不默认 false/0——
+      // has_ad_component 默认 false 会把「未记录」说成「没有推广」，ad_ratio 默认 0 更糟。
+      authenticity: q.authenticity, ad_ratio: q.ad_ratio, ad_evidence: q.ad_evidence,
+      has_ad_component: q.has_ad_component, authenticity_reason: q.authenticity_reason,
     };
   }
   // 正文渲染三级降级：共享 renderPost → 粒度符号拼装 → 纯文本。全程 textContent，零 innerHTML 拼接。
@@ -104,7 +108,7 @@
       const qb = pick("questionBar", questionBar, null), qn = qb && qb(m.question, m.event_key);
       if (qn) w.append(qn);
       const ac = pick("authorCard", authorCard, null);
-      w.append(ac ? ac(m) : E("div", "mention-author", "@" + (m.author || "知乎用户")));
+      w.append(ac ? ac(m) : E("div", "mention-author", "@" + (m.author || "未返回")));
       const txt = rpStr(m.content);
       const pb = pick("postBody", postBody, null), sc = pick("sectionCards", sectionCards, null);
       const body = pb ? pb(txt) : (sc ? sc(txt) : E("div", "rp-p", txt));
@@ -131,6 +135,10 @@
     if (sb) h.append(sb);
     if (m.sentiment) h.append(sentiBadge(m.sentiment, m));
     if (m.risk_level) h.append(riskBadge(m.risk_level, m));
+    // V24：回拉失败/Battlecard 这条手搓分支从前只画情感+风险，
+    // 疑似软广悄悄消失，只剩绿标「真实采集」——比不标更易误读。
+    const abFn = pick("authBadges", null, null);
+    if (abFn) abFn(m).forEach(b => h.append(b));
     if (h.childNodes.length) w.append(h);
     if (m.truncated) w.append(E("div", "in-cutnote", "⚠ 下方正文为摘要前缀：已载入 " + num(rpStr(m.content).length) +
       " 字 / 全文 " + num(fullLenOf(m)) + " 字，尚未取到完整原文。"));
@@ -188,7 +196,7 @@
     const sbFn = pick("srcBadge", null, null);
     const sb = sbFn && sbFn(q);
     if (sb) h.append(sb);
-    h.append(E("span", "mention-author", "@" + (q.author || "知乎用户")));
+    h.append(E("span", "mention-author", "@" + (q.author || "未返回")));
     if (q.upvotes != null) h.append(E("span", "mention-up", "▲ " + num(q.upvotes)));
     const cc = Number(q.comment_count) || (Array.isArray(q.comments) ? q.comments.length : 0);
     // 与 pages.js commentChip 同尺：声明总数 ≠ 本地已载入（实测顶卡 3705 vs 3）。
@@ -197,6 +205,8 @@
     if (cc > 0) h.append(chipFn ? chipFn(cc, q) : E("span", "mention-up", "💬 " + num(cc) + "（知乎声明）"));
     if (q.risk_level) h.append(riskBadge(q.risk_level, q));
     if (q.sentiment) h.append(sentiBadge(q.sentiment, q));
+    const abFn2 = pick("authBadges", null, null);
+    if (abFn2) abFn2(q).forEach(b => h.append(b));
     const u = safeUrl(q.url);
     if (u) { const a = E("a", "link", "原文 ↗"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; a.onclick = e => e.stopPropagation(); h.append(a); }
     else if (q.is_demo === true) h.append(E("span", "sub", "· 离线演示，无外链"));
@@ -213,7 +223,7 @@
     }
     row.onclick = () => openEvidence(q, C);
     bindTip(row, () => [q.truncated ? "点击回拉完整原文（当前为摘要）" : "点击查看完整原文",
-      "@" + (q.author || "知乎用户") + (q.upvotes != null ? " · ▲" + num(q.upvotes) : "")]);
+      "@" + (q.author || "未返回") + (q.upvotes != null ? " · ▲" + num(q.upvotes) : "")]);
     return row;
   }
 
@@ -335,7 +345,7 @@
     L.push("我们已逐条读完知乎上 " + num(ev.mention_count) + " 条相关讨论（负面 " + num(ev.negative_count) +
       " 条，累计赞同 " + num(ev.upvotes_total) + "，影响力加权负面占比 " + pct(ev.weighted_negative_ratio) + "），不删帖、不控评、不回避。");
     if (top) {
-      L.push("", "其中最高赞的一条来自 @" + (top.author || "知乎用户") + "（▲" + num(top.upvotes) + "）：「" +
+      L.push("", "其中最高赞的一条来自 @" + (top.author || "未返回") + "（▲" + num(top.upvotes) + "）：「" +
         clip(top.content, 110) + "」——这也是本次回应必须先答的问题。");
     }
     L.push("", "我们的处理：",
@@ -653,7 +663,7 @@
     const box = E("div", "in-evis");
     arr.slice(0, 2).forEach(q => {
       const b = E("button", "in-evi");
-      b.append(E("span", "in-evi-a", "@" + (q.author || "知乎用户")), E("span", "in-evi-t", clip(q.content || q.quote, 30)));
+      b.append(E("span", "in-evi-a", "@" + (q.author || "未返回")), E("span", "in-evi-t", clip(q.content || q.quote, 30)));
       b.onclick = () => openEvidence(q, C);
       box.append(b);
     });
@@ -828,7 +838,7 @@
     const h = E("div", "in-kol-h");
     h.append(E("div", "in-av g" + (hashStr(k.author) % 4), String(k.author || "?").trim().charAt(0).toUpperCase()));
     const id = E("div", "in-kol-id");
-    id.append(E("div", "in-kol-n", k.author || "知乎用户"));
+    id.append(E("div", "in-kol-n", k.author || "未返回"));
     const sub = E("div", "in-kol-s");
     // KOL 卡上的真实性徽标是「该作者名下多条帖子的模型判定聚合」，
     // 比单条更需要来源说明：这是具名真人，不能让人误读成知乎官方认定。
@@ -837,8 +847,28 @@
                        "真实采集条目为大模型判定，离线演示条目为语料预设",
                        "可能误判；不得据此直接对具名作者采取公关/投诉/法务行动"]);
     sub.append(ab);
-    const lk = Array.isArray(k.list) ? k.list : (k.list ? [k.list] : []);
+    // 后端对「暂不入名单」的答主发的是哨兵值 "none"，不是名单名。
+    // 直接渲染会在真实用户徽标旁边印一个字面量「none」——半成品感最强的那种细节。
+    const lk = (Array.isArray(k.list) ? k.list : (k.list ? [k.list] : []))
+      .filter(x => x && x !== "none" && x !== "null");
     if (lk.length) sub.append(E("span", "in-kol-list", lk.map(x => labels[x] || LIST_LABEL[x] || x).join(" / ")));
+    // 作者名与监测品牌重合 → 很可能是品牌官方号。官方号发推广是本职，不是水军线索。
+    // 只提示不认定：名字包含关系本身也是猜测，会误伤粉丝号。
+    if (lk.indexOf("legal_watch") >= 0 && k.brand_name_hit) {
+      const bc = badge("s-neutral", "疑似品牌官方号");
+      bindTip(bc, () => ["作者名含监测品牌/竞品词「" + k.brand_name_hit + "」",
+                         "官方号发布推广内容属正常自有宣传，不构成软广水军线索",
+                         "知乎接口未标记其机构身份，请先人工确认账号身份再处置"]);
+      sub.append(bc);
+    }
+    // 单次标记 = n=1，没有行为模式可言。明确降权标注，避免与「多篇重复」混为一谈。
+    if (lk.indexOf("legal_watch") >= 0 && Number(k.flagged_posts) <= 1) {
+      const lc = badge("s-neutral", "单次标记 · 低置信");
+      bindTip(lc, () => ["仅 1 篇被模型标记，样本量 n=1",
+                         "不足以判断行为模式，误报可能性高",
+                         "复核优先级低于多篇重复标记的作者"]);
+      sub.append(lc);
+    }
     id.append(sub); h.append(id); c.append(h);
 
     const nums = E("div", "in-kol-nums");
@@ -849,6 +879,15 @@
     nums.append(cell("平均情感", av == null ? "—" : (av > 0 ? "+" : "") + Number(av).toFixed(2), tone));
     c.append(nums);
     if (k.negative_ratio != null) c.append(E("div", "sub", "负面占比 " + pct(k.negative_ratio)));
+    // 含推广成分维度：仍算真实用户，但不能在 KOL 卡上完全隐身。
+    // 实测种草名单里有一批答主名下每篇都夹带推广，卡面却只有绿色「真实用户」。
+    if (Number(k.ad_component_posts) > 0) {
+      const ac = badge("s-neutral", "含推广成分 " + num(k.ad_component_posts) + "/" + num(k.posts) + " 篇");
+      bindTip(ac, () => ["名下 " + k.ad_component_posts + "/" + k.posts + " 篇被估出推广意群占比 ≥10%",
+                         k.ad_ratio_max != null ? "最高一篇估 " + Math.round(k.ad_ratio_max * 100) + "%" : "未记录具体比例",
+                         "仍判为真实用户，不降级；模型推断非事实认定，合作前请复核原文"]);
+      sub.append(ac);
+    }
     const ml = mixLine(k.authenticity_mix);
     if (ml) { ml.title = "构成比例由库内逐条标签汇总，非知乎官方标记；真实条目为大模型判定，演示条目为语料预设"; c.append(ml); }
     if (k.reason) c.append(E("div", "in-kol-r", k.reason));
@@ -967,6 +1006,12 @@
       + (srcNote(d) ? " 来源：" + srcNote(d) + "。" : "")));
     // 免责声明与后端同源（intelligence._LIST_DISCLAIMER），随 payload 下发，避免前后端措辞分叉。
     if (d && d.list_disclaimer) host.append(noteBar("⚠ " + d.list_disclaimer));
+    // 名单构成必须写清楚：145 位里绝大多数只被标记过 1 篇（很多是只发过 1 篇的作者）。
+    // 不写的话「145 位线索」会被读成 145 个已坐实的水军。
+    if (d && d.legal_watch_note) host.append(noteBar("⚠ " + d.legal_watch_note));
+    // 接口未返回作者的条目被排除在答主榜外，必须说明原因，否则空榜看起来像功能坏了。
+    // 措辞与后端同源（intelligence.kols 的 authors_unreturned_note），不各写一份。
+    if (d && d.authors_unreturned_note) host.append(noteBar("ℹ " + d.authors_unreturned_note));
     host.append(grid);
     paint();
   }

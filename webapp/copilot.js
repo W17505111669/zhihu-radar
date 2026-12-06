@@ -48,22 +48,36 @@
   function restore() { try { const s = sessionStorage.getItem(histKey()); if (s) { const a = JSON.parse(s); if (Array.isArray(a)) return a; } } catch (e) {} return []; }
 
   // ---------- 渲染：答案文本（DOM 逐段构建，绝不 innerHTML 拼接模型文本） ----------
+  // 大模型爱用 **加粗** 标记小标题。E()/textContent 不解析 markdown，
+  // 直接 append 文本会把星号原样印在答案里（实测一次回答里 6 对）。
+  // 这里只认 **…** 这一种强调，逐段建 <strong>，其余一律走 textNode —— 仍然零 innerHTML。
+  function appendRich(host, s) {
+    const bold = /\*\*([^*\n]+)\*\*/g;
+    let last = 0, m;
+    while ((m = bold.exec(s)) !== null) {
+      if (m.index > last) host.append(document.createTextNode(s.slice(last, m.index)));
+      host.append(E("strong", null, m[1]));
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) host.append(document.createTextNode(s.slice(last)));
+  }
+
   function appendAnswer(host, text, citations) {
     const byId = {};
     (citations || []).forEach(c => { if (c && c.id != null) byId[c.id] = c; });
     const re = /\[#M(\d+)\]/g;
     let last = 0, m;
     while ((m = re.exec(text)) !== null) {
-      if (m.index > last) host.append(document.createTextNode(text.slice(last, m.index)));
+      if (m.index > last) appendRich(host, text.slice(last, m.index));
       const id = parseInt(m[1], 10);
       const cite = byId[id];
       const chip = E("span", "cp-cite" + (cite ? "" : " cp-cite-miss"), "#M" + id);
-      if (cite) { chip.title = "查看 @" + (cite.author || "知乎用户") + " 的原帖"; chip.onclick = () => openDetail(cite); }
+      if (cite) { chip.title = "查看 " + (cite.author ? "@" + cite.author : "作者未返回") + " 的原帖"; chip.onclick = () => openDetail(cite); }
       else chip.title = "该角标无法溯源";
       host.append(chip);
       last = m.index + m[0].length;
     }
-    if (last < text.length) host.append(document.createTextNode(text.slice(last)));
+    if (last < text.length) appendRich(host, text.slice(last));
   }
 
   function citeCard(c) {
@@ -75,9 +89,12 @@
     const sb = typeof sbFn === "function" ? sbFn(c) : null;
     if (sb) h.append(sb);
     h.append(E("span", "cp-cite-tag", "#M" + c.id));
-    h.append(E("span", "cp-cite-author", "@" + (c.author || "知乎用户")));
+    h.append(E("span", "cp-cite-author", "@" + (c.author || "未返回")));
     if (c.upvotes != null) h.append(E("span", "cp-cite-up", "▲ " + c.upvotes));
     h.append(sentiBadge(c.sentiment, c));
+    // V24：引证卡从前零真实性标注，一条疑似软广只挂绿标「真实采集」，比不标更易误读。
+    const ab = UI().authBadges;
+    if (typeof ab === "function") ab(c).forEach(b => h.append(b));
     card.append(h);
     if (c.title) card.append(E("div", "cp-cite-title", c.title));
     card.onclick = () => openDetail(c);

@@ -261,7 +261,10 @@ def main() -> int:
                 x["has_ad_component"] = bool(r.get("has_ad_component"))
                 x["authenticity_reason"] = r.get("reason") or ""
                 n += 1
-        doc["analysis_model"] = cfg.model
+        # **绝不覆盖 analysis_model**：那一列记的是「情感/风险/危机等主分析由哪个模型产出」，
+        # 本脚本只重判真实性一列。写成 cfg.model 会把整份快照的分析模型改口径，
+        # 让「2959/2959 条由 qwen4-max 分析」这句留证变成假话。重判模型另立字段。
+        doc["authenticity_rejudge_model"] = cfg.model
         doc["authenticity_rubric"] = {"ad_threshold": ad_th, "soft_threshold": soft_th,
                                       "method": "推广意群占有效篇幅比重 + 原文逐字证据；档位由代码按阈值判定"}
         CORPUS.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")

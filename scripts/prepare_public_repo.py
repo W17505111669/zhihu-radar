@@ -32,6 +32,9 @@ ADD = [
     "scripts/_serve_staging.py",          # test_v21 硬读它
     "scripts/rejudge_authenticity.py",    # authenticity.py / real_corpus.py 注释点名
     "scripts/validate_real_corpus.py",    # 开发日志点名，评委可复算
+    # V24 换源后 seed_corpus.REAL_HOT_PATH 硬读它；缺了 serve_hot_topics 会静默回退虚构话题，
+    # 公开仓与提交包都会「代码在、数据不在」。build_package.py:24 现已收录，这里保留做双保险。
+    "backend/saas/real_hot.json",
 ]
 # 审计后剔除的（docs/公网上线手册.md 原有本机网络/主目录指纹，已就地脱敏，故保留：
 # 它是有价值的部署工程记录，且 scripts/build_package.py 的 INCLUDE 点名了它，排除会留死指针）

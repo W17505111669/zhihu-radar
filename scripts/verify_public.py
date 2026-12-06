@@ -92,14 +92,41 @@ def main():
         assets[p] = st if st == 200 else f"{st} {raw[:110].decode('utf-8','ignore')}"
     rec("1b", "7 个静态资源全 200", all(v == 200 for v in assets.values()), json.dumps(assets, ensure_ascii=False))
 
-    # 2 演示一键进入
+    # 2 演示一键进入：期望条数同样**从随包语料现读**。
+    # demo-login 只灌 slug 对应的单个空间（首屏恒为 dji），所以期望值是「该空间 entries 数」。
+    # V24 换源后落库走真实语料，期望值必须读 real_corpus.json；读不到才回退虚构档案。
+    # 写死 300 曾在语料重建后把正常升级判成 FAIL（第 3 项已吃过这个教训）。
+    want_demo = None
+    _first = {}
+    try:
+        import pathlib
+        _saas = pathlib.Path(__file__).resolve().parent.parent / "backend" / "saas"
+        sc = {}
+        for _name in ("real_corpus.json", "seed_corpus.json"):
+            try:
+                sc = json.loads((_saas / _name).read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if sc.get("spaces"):
+                break
+        sp = sc.get("spaces") or {}
+        _first = sp.get("dji") or {}
+        want_demo = len(_first.get("entries") or []) or None
+        if want_demo is None:
+            counts = [len(v.get("entries") if isinstance(v, dict) else v)
+                      for v in sp.values() if isinstance(v, (dict, list))]
+            counts = [n for n in counts if n]
+            want_demo = max(set(counts), key=counts.count) if counts else None
+    except Exception:
+        pass
     s, d, dt = c.j("/api/v1/auth/demo-login", method="POST", body={})
     dtok = d.get("token")
     demo_total = None
     if dtok:
         s2, m, _ = c.j("/api/v1/mentions?limit=1", token=dtok)
         demo_total = m.get("total")
-    rec(2, "离线演示智库一键进入 → 演示空间", s == 200 and bool(dtok) and demo_total == 300,
+    rec(2, "全功能演示一键进入 → 首屏产业空间（真实语料）",
+        s == 200 and bool(dtok) and (demo_total == want_demo if want_demo else (demo_total or 0) > 0),
         f"HTTP {s}, {dt}s, mentions.total={demo_total}, corpus_total={d.get('corpus_total')}"
         + ("" if s == 200 else " | err=" + str(d.get("_raw", ""))[:160]))
 
@@ -128,27 +155,39 @@ def main():
     rec(3, "真实语料体验 → 条数与随包语料一致且带真实链接", ok3,
         f"HTTP {s}, {dt}s, total={real_total}（随包语料 {want_total}）, 首页100条中真实链接={real_urls}, demo_total={real_flag}")
 
-    # 4 只看高质量
-    q_total = None
+    # 4 只看高质量：期望值**从随包语料现算**，不假设「一定是真子集」。
+    #   真实语料入库门槛本身就是 ≥500 字且有互动，所以首屏空间可能全部 quality_pass=True，
+    #   此时 q_total == demo_total 是**正确**结果，旧断言 `0 < q_total < demo_total` 会误判 FAIL。
+    #   改成逐条复算：筛选后的条数必须等于语料里 quality_pass 的条数（筛选真的生效，且口径可复算）。
+    q_total, want_q = None, None
     if dtok:
         s2, m, _ = c.j("/api/v1/mentions?limit=1&quality_only=true", token=dtok)
         q_total = m.get("total")
-    rec(4, "「只看高质量」筛选生效", q_total is not None and demo_total is not None and 0 < q_total < demo_total,
-        f"演示空间 {demo_total} → {q_total}")
+    try:
+        want_q = sum(1 for e in (_first.get("entries") or []) if e.get("quality_pass"))
+    except Exception:
+        want_q = None
+    ok4 = (q_total is not None and demo_total is not None and 0 < q_total <= demo_total
+           and (not want_q or q_total == want_q))
+    rec(4, "「只看高质量」筛选生效（条数与语料 quality_pass 逐条一致）", ok4,
+        f"首屏空间 {demo_total} → {q_total}（语料 quality_pass={want_q}）")
 
-    # 5 热榜广场：**演示组织**无密钥时必须显式标注为离线演示，不能冒充真实热榜
+    # 5 热榜广场：V24 换源后**演示组织的热榜也是真实官方榜单**。
+    #   契约反转为「必须全真实、条条带真实链接、热度/极化度为 null 而非补 0」；
+    #   仍保留反向守卫：一条 is_demo 都不许有（虚构话题绝不能混进标着真实的广场）。
     hot_detail, hot_ok = "未取到", False
     if dtok:
         s2, h, _ = c.j("/api/v1/hot-topics?limit=100", token=dtok)
         rows = h.get("items") or []
         n_demo = sum(1 for r in rows if r.get("is_demo") is True)
         n_url = sum(1 for r in rows if r.get("url"))
+        n_null = sum(1 for r in rows if r.get("heat") is None and r.get("polarization") is None)
         notice = h.get("notice") or ""
-        hot_ok = (s2 == 200 and rows and n_demo == len(rows) and n_url == 0
-                  and "离线演示" in notice)
+        hot_ok = (s2 == 200 and rows and n_demo == 0 and n_url == len(rows)
+                  and n_null == len(rows) and "真实采集" in notice)
         hot_detail = (f"HTTP {s2}, {len(rows)} 条, is_demo={n_demo}, 带url={n_url}, "
-                      f"seeded_demo={h.get('seeded_demo')}, notice={notice[:40]}…")
-    rec(5, "演示组织热榜无密钥时显式标注离线演示（不冒充真实）", hot_ok, hot_detail)
+                      f"热度/极化度均为null={n_null}, seeded_demo={h.get('seeded_demo')}, notice={notice[:40]}…")
+    rec(5, "演示组织热榜也是真实官方榜单（零虚构、条条真实链接、缺失字段为 null）", hot_ok, hot_detail)
     # 5b 真实热榜的缺失字段降级：hot_list 不返回 heat/polarization，
     #    必须是 null 而不是补 0（前端据此印「热度未提供 / 极化度未知」）。
     if rtok:
@@ -292,7 +331,8 @@ def main():
     if jtok:
         _, jm, _ = c.j("/api/v1/mentions?limit=1", token=jtok)
         jtotal = jm.get("total")
-    rec(10, "公布测试账号可登录且有语料", st == 200 and bool(jtok) and (jtotal or 0) >= 300,
+    rec(10, "公布测试账号可登录且有语料",
+        st == 200 and bool(jtok) and (jtotal or 0) >= (want_demo or 1),
         f"HTTP {st}, {secs}s, mentions.total={jtotal}"
         + ("" if st == 200 else " | " + str(jd.get("detail", jd.get("_raw", "")))[:80]))
 

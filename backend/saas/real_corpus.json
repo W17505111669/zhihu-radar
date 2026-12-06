@@ -8,7 +8,8 @@
   "deep_display_chars": 1000,
   "brand_relevance_gate": "标题命中品牌/无歧义别名，或正文出现 >=2 次"
  },
- "analysis_model": "qwen-max",
+ "analysis_model": "qwen4-max",
+ "authenticity_rejudge_model": "qwen-max",
  "notice": "本文件全部条目来自知乎官方开放接口真实采集，url 为真实知乎地址；情感/风险/主题由 qwen4-max 逐条真实分析产出，分析失败的条目已剔除，绝不用默认值冒充；入选前过品牌相关性闸门，剔除高赞但跑题的内容；接口未提供的字段一律 null，绝不补 0、绝不用生成内容冒充。",
  "total": 2959,
  "spaces": {

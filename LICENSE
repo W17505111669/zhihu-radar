@@ -24,12 +24,28 @@ SOFTWARE.
 
 第三方内容说明 / Third-party content notice
 
-本仓库随附的 `backend/saas/real_corpus.json` 为通过知乎开放平台官方接口采集的
-**公开社区内容快照**，其著作权归原作者所有，不在上述 MIT 许可授权范围内，
-仅用于本参赛作品的技术演示与评测复现。每条均保留原文链接与作者署名。
+本仓库随附的 `backend/saas/real_corpus.json` 与 `backend/saas/real_hot.json`
+为通过知乎开放平台官方接口采集的**公开社区内容快照**，其著作权归原作者所有，
+不在上述 MIT 许可授权范围内，仅用于本参赛作品的技术演示与评测复现。
+每条均保留原文链接；`real_corpus.json` 同时保留作者署名，
+`real_hot.json` 的回答条目因接口（`question_answers`）未返回作者字段而**无法署名**，
+该缺失已在产品界面与文档中显式标注为「未返回」，并非省略署名。
 如需商用或再分发该语料，请自行取得原作者授权。
 
-The bundled `backend/saas/real_corpus.json` is a snapshot of **public community
-content** retrieved via Zhihu's official open API. Copyright belongs to the
-original authors; it is NOT covered by the MIT license above and is included
-solely for demonstration and reproducibility of this contest entry.
+另需区分：`backend/saas/seed_corpus.json` 为本项目**原创编写的虚构演示语料**，
+不含任何真实知乎内容，条目 url 一律留空；它随包保留仅作真实语料文件缺失时的兜底，
+默认不启用。上述第三方内容声明不适用于该文件。
+
+The bundled `backend/saas/real_corpus.json` and `backend/saas/real_hot.json` are
+snapshots of **public community content** retrieved via Zhihu's official open API.
+Copyright belongs to the original authors; they are NOT covered by the MIT license
+above and are included solely for demonstration and reproducibility of this contest
+entry. Every item retains its source link. Answer items in `real_hot.json` carry no
+author attribution because the upstream `question_answers` endpoint does not return
+an author field; this gap is explicitly surfaced as "not returned" in the UI and docs
+rather than silently omitted.
+
+By contrast, `backend/saas/seed_corpus.json` is **originally authored fictional demo
+content** containing no real Zhihu material (all item URLs are intentionally empty).
+It is bundled only as a per-space fallback when the real corpus files are missing and
+is disabled by default; the third-party notice above does not apply to it.

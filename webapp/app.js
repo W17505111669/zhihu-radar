@@ -31,15 +31,17 @@ const App = {
   renderAuth(tab) {
     const form = document.getElementById("authForm"); form.innerHTML = "";
     const E = this.el;
-    // 评委免注册一键入口。**C 位是真实语料**（每条带真实知乎原帖链接），
-    // 离线演示智库降为次级并保留「原创虚构」标注 —— 虚构内容不再占据主按钮。
+    // 评委免注册一键入口。**两个入口现在都是真实知乎语料**（每条带真实原帖链接）：
+    // 真实语料入口 = 单组织 8 品牌监控的纯快照；全功能演示入口 = 9 个产业空间 + 预置告警/简报/红蓝对抗。
+    // 差别只在**产品能力的完整度**，不再是「真实 vs 虚构」。
     const demoWrap = E("div", "judge-entry");
     // 两个一键入口共用一个 in-flight 闸门：真实装载要插 2679 条（首次数秒），
     // 评委很容易顺手点下面那颗。两条 afterAuth 链交错写 token/orgId 会出现
     // 「A 的 Bearer + B 的 X-Org-Id」→ 403 首屏报错，且最终归属由谁后完成决定。
     let entering = false;
     const gate = (on) => { entering = on; realBtn.disabled = on; demoBtn.disabled = on; };
-    const DEMO_LABEL = "⚡ 离线演示智库（9 大产业空间 · 2790 条原创虚构讨论 · 完整功能矩阵）";
+    // 条数不写死在按钮上：语料重建后会漂，一律用接口返回的 corpus_total 现报。
+    const DEMO_LABEL = "⚡ 全功能演示 · 9 大产业空间（真实知乎语料 + 预置告警 / 简报 / 红蓝对抗）";
     const demoBtn = E("button", "btn sec block", DEMO_LABEL);
     const demoErr = E("div", "auth-err");
     demoBtn.onclick = async () => {
@@ -59,7 +61,7 @@ const App = {
         // corpus_total 是混合口径（已灌空间 DB 实数 + 未灌空间随包语料计数），恒为真实总量；
         // lazy=true 时只有首屏空间落了库，必须如实说明「其余按需装载」，不能让评委以为 9 空间都已入库
         const lazyNote = r.lazy ? " · 其余空间首次访问即时装载" : "";
-        this.toast(`已装载 ${r.orgs.length} 个产业空间 · ${r.corpus_total} 条知乎讨论（演示智库）${lazyNote}`, "ok");
+        this.toast(`已装载 ${r.orgs.length} 个产业空间 · ${r.corpus_total} 条真实知乎讨论${lazyNote}`, "ok");
       }
       catch (e) { demoErr.textContent = e.message; gate(false); demoBtn.textContent = DEMO_LABEL; }
     };
@@ -86,12 +88,14 @@ const App = {
       }
       catch (e) { realErr.textContent = e.message; gate(false); realBtn.textContent = REAL_LABEL; }
     };
-    // 顺序即优先级：真实语料在 C 位，离线演示次级；边界说明紧跟其后，评委点之前就能看到。
+    // 顺序即优先级：真实语料快照在 C 位，全功能演示次级；边界说明紧跟其后，评委点之前就能看到。
     const boundary = E("div", "judge-note",
-      "真实语料 = 知乎官方开放接口采集的历史快照，每条带真实原帖链接与真实赞同；" +
-      "为静态快照，不含预置告警/简报，AI 决策需自备大模型 Key。" +
-      "离线演示智库 = 原创虚构内容、条目 url 一律留空，用于展示完整功能矩阵（告警/简报/红蓝对抗等）。" +
-      "两条通道分库、分别标注，绝不混淆。");
+      "两个入口的内容都是知乎官方开放接口采集的真实历史快照，每条带真实原帖链接与真实赞同。" +
+      "「真实语料」= 单组织 8 个品牌监控的纯快照，不含预置告警/简报；" +
+      "「全功能演示」= 同一份真实语料拆成 9 个产业空间，另带预置告警、决策简报与红蓝对抗，便于一次看全产品能力。" +
+      "如实说明三处边界：热榜是 30 条真实官方榜单，接口未返回热度与极化度，界面标「未返回」；" +
+      "热榜观点是接口提供的回答摘要（非全文），未返回作者与赞同数；" +
+      "预置简报正文是模板草稿、不是大模型输出，情感/风险/真实性徽标均为大模型判定，非知乎官方标记。");
     demoWrap.append(realBtn, realErr, demoBtn, demoErr, boundary,
                     E("div", "judge-div", "— 或用账号登录 / 注册 —"));
     form.append(demoWrap);

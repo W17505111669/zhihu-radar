@@ -91,7 +91,10 @@ def _quota_lock(org: Organization, metered: bool):
 # 都直接调 intelligence.*，它们必须继续拿到**完整逐字原文**。一旦在域层截断，
 # 导出与 HTML 战报的「原文接地率 100%」承诺当场崩掉，而 pytest 查不出来。
 _EV_KEEP = ("mention_id", "author", "upvotes", "sentiment", "risk_level", "url",
-            "event_key", "collections", "comment_count", "title", "topics", "is_demo")
+            "event_key", "collections", "comment_count", "title", "topics", "is_demo",
+            # V24 真实性五键：漏在这里，危机卡/Battlecard/VOC/KOL/副驾驶五条证据链
+            # 就只剩情感徽标，一条疑似软广被绿标「真实采集」单独上屏，比不标更易误读。
+            "authenticity", "ad_ratio", "ad_evidence", "has_ad_component", "authenticity_reason")
 
 
 def _brief_ev(ev: dict, cap: int) -> dict:
@@ -114,7 +117,16 @@ def _brief_ev(ev: dict, cap: int) -> dict:
 # 热榜观点没有 mention_id，回拉走 /hot-topics/{tid}，故 keep 名单与 _brief_ev 不同：
 # 去掉 collections/url/mention_id，保留 authenticity/risk_reason（前端阵营卡要按这两项判水军与风险）。
 _HOT_OP_KEEP = ("author", "upvotes", "sentiment", "risk_level", "authenticity",
-                "risk_reason", "topics", "title", "event_key", "is_demo")
+                "risk_reason", "topics", "event_key", "is_demo",
+                # V24 真实热榜观点：接口 ContentToken + 真实回答链接 + 摘要标记 + 真实性判定依据。
+                # 少了 url，「查看知乎原文」整块消失。
+                "external_id", "url", "is_summary", "content_type", "analyzed",
+                "ad_ratio", "has_ad_component", "authenticity_reason")
+# lean 投影刻意**不带 title / ad_evidence**：
+#   title 就是父话题标题，逐条重复 80 次纯冗余（前端热榜观点卡不读它，读的是话题标题）；
+#   ad_evidence 是原文逐字证据数组，可能上百字 × 每条观点。
+# 两者只走单话题详情（完整分支是 {**o} 全量透传，一条不少）。
+# 实测：带上它们会让 limit=20 的响应达 109 KB，撞穿 96 KB 体积闸门。
 
 
 def _lean_opinion(o: dict, cap: int = 200) -> dict:
@@ -125,7 +137,10 @@ def _lean_opinion(o: dict, cap: int = 200) -> dict:
     out["content_chars"] = len(src)
     out["truncated"] = len(src) > cap
     cc = o.get("comment_count")
-    out["comment_count"] = _int0(len(o.get("comments") or []) if cc is None else cc)
+    n_local = len(o.get("comments") or [])
+    # 缺失 ≠ 0：真实热榜观点（question_answers）既不返回评论数、也没有评论楼，
+    # 两者都不知道时投影 None → 前端印「未返回」，绝不拿 0 冒充「真的没人评论」。
+    out["comment_count"] = _int0(cc) if cc is not None else (_int0(n_local) if n_local else None)
     return out
 
 
@@ -324,7 +339,7 @@ def _demo_login(request: Request, sandbox: str, db: Session, fixed_password: str
         # 这样单次 demo-login 的 SQLite 增量从 61 MB 级降到 3 MB 级，冷启动也不再随空间数线性变慢。
         first_space, first_org = pairs[0]
         seed_corpus.seed_space(db, first_org, first_space, now)   # 监控 + 长文提及 + 风险/爆发告警 + 逐字接地简报
-        seed_corpus.seed_hot_topics(db, first_org, seed_corpus.hot_topics())
+        seed_corpus.seed_hot_topics(db, first_org, seed_corpus.serve_hot_topics())
         db.commit()                                    # 单事务落库；演示数据绝不外发 webhook
         seed_corpus.checkpoint_wal(db)                 # 复位 WAL，否则增量里一半是没人合并的 -wal 文件
     except IntegrityError:
@@ -521,7 +536,7 @@ def _corpus_space_stats(key: str) -> dict:
     space = seed_corpus.SPACE_BY_KEY[key]
     now = dt.datetime.now(dt.timezone.utc)
     ms = [seed_corpus._mention(0, 0, space, e, i, now)
-          for i, e in enumerate(seed_corpus.space_entries(key))]
+          for i, e in enumerate(seed_corpus.serve_entries(key))]
     return _stats_rows([(m.sentiment, m.upvotes, m.risk_level, len(m.comments or []), len(m.content or "")) for m in ms])
 
 
@@ -557,7 +572,8 @@ def _demo_payload(db: Session, u: User, reused: bool):
     ids = [o["id"] for o in orgs]
     total = db.execute(select(func.count(Mention.id)).where(Mention.org_id.in_(ids))).scalar() or 0
     # corpus_total 走**诚实混合口径**：已灌空间计 DB 实数，未灌沙盒空间累加随包语料条数。
-    # 任何懒加载状态下恒等于 2790，且每条要么已在库、要么首访时从随包 seed_corpus.json 确定性落库，
+    # 任何懒加载状态下恒等于随包语料实数（当前口径 3109 = 8 品牌 2959 + 热榜广场 150），
+    # 且每条要么已在库、要么首访时从 serve_entries 确定性落库，
     # 不是写死的假数字。seeded_mentions / lazy 两个字段把真实状态如实标出来。
     have = _seeded_org_brands(db, ids)
     slugs = dict(db.execute(select(Organization.id, Organization.slug).where(Organization.id.in_(ids))).all()) if ids else {}
@@ -571,14 +587,15 @@ def _demo_payload(db: Session, u: User, reused: bool):
             "spaces": [{"key": s["key"], "name": s["name"], "short": s["short"], "icon": s["icon"]}
                        for s in seed_corpus.SPACES],
             "corpus_total": total + pending, "seeded_mentions": total, "lazy": pending > 0,
-            "notice": seed_corpus.DEMO_NOTICE}
+            "notice": seed_corpus.corpus_notice()}
 
 
 _OVERVIEW_METHOD = (
     "健康分 = clamp(round(100 − 70×影响力加权负面比 − 30×高危占比), 0, 100)；"
     "影响力加权负面比 = Σlog2(赞同+2)（负面）/ Σlog2(赞同+2)（全部），高危占比 = high/critical 条数 / 总条数。"
-    "已灌空间按数据库真实行聚合；未灌空间按随包语料 seed_corpus.json 用同一套公式预算"
-    "（构造游离对象计算，不落库、不返回 mention_id），首访该空间时确定性落库。"
+    "已灌空间按数据库真实行聚合；未灌空间按**当前落库口径的随包语料**用同一套公式预算"
+    "（真实语料优先：品牌空间 real_corpus.json、热榜广场 real_hot.json；缺失才逐空间回退 seed_corpus.json。"
+    "构造游离对象计算，不落库、不返回 mention_id），首访该空间时确定性落库。"
     "评论数一律取评论楼实载条数，不是知乎声明的评论总数。")
 
 
@@ -628,8 +645,9 @@ def orgs_overview(u: User = Depends(current_user), db: Session = Depends(get_db)
             n_hot = hot_counts.get(oid, 0)
         else:
             st = _corpus_space_stats(space["key"])
-            n_hot = len(seed_corpus.hot_topics())
-        any_demo = any_demo or space is not None
+            n_hot = len(seed_corpus.serve_hot_topics())
+        # 来源按**实际语料**判，不按「是不是沙盒空间」猜：换源后 9 个沙盒组织装的全是真实语料。
+        any_demo = any_demo or (space is not None and seed_corpus.serve_is_demo(space["key"]))
         spaces.append({"org_id": oid, "name": o.name,
                        "short": space["short"] if space else o.name,
                        "icon": space["icon"] if space else "🏢",
@@ -642,10 +660,10 @@ def orgs_overview(u: User = Depends(current_user), db: Session = Depends(get_db)
             # 长文/深度长测口径与前端徽章同源（≥500 / ≥1000 字），文案不许把全部条目都叫长文
             "total_long": sum(s["long_count"] for s in spaces),
             "total_deep": sum(s["deep_count"] for s in spaces),
-            # 各空间热榜是同一份 100 话题的副本，取最大值才是「有多少个话题」，求和会虚报成 900 行
+            # 各空间热榜是同一份随包话题的副本，取最大值才是「有多少个话题」，求和会按空间数虚报
             "total_hot_topics": max((s["hot_topic_count"] for s in spaces), default=0),
             "spaces": spaces, "method": _OVERVIEW_METHOD,
-            "notice": seed_corpus.DEMO_NOTICE if any_demo else ""}
+            "notice": seed_corpus.corpus_notice()}
 
 
 # ---------------- 知乎 OAuth 登录 ----------------
@@ -890,11 +908,11 @@ def _hot_row(t: HotTopic, op_budget: Optional[int] = None) -> dict:
     """op_budget=None → 完整观点全文（单话题详情用）；否则按预算做 lean 投影。
     opinion_count 恒为**全量真值**，与实际返回条数脱钩，前端据此判断要不要回拉。"""
     ops = t.opinions or []
-    # V14 观点级溯源：观点是 HotTopic.opinions 里的 JSON，没有 external_id，
-    # 唯一可靠判据就是**话题本身**的 is_demo（演示话题的观点全部虚构；
-    # 真实 hot_list 落库时 opinions=[]，后续补的观点来自真实采集）。
+    # V14 观点级溯源：真实热榜的观点自带接口 ContentToken（纯数字 external_id），按它逐条判；
+    # 虚构观点没有 external_id，唯一可靠判据是**话题本身**的 is_demo。
     # 不 stamp 的话前端拿不到键，三态徽标只能不渲染，等于白补白名单。
-    ops = [{**o, "is_demo": bool(t.is_demo)} for o in ops]
+    ops = [{**o, "is_demo": (Q.is_demo_row(o) if o.get("external_id") else bool(t.is_demo))}
+           for o in ops]
     # 全文分支也补 content_chars/truncated=False：前端把摘要与全文合并渲染时，
     # 缺这两个键会让摘要里的 truncated=True 残留，每次渲染都重复回拉一次详情。
     shown = ([{**o, "content_chars": len(o.get("content") or ""), "truncated": False} for o in ops]
@@ -904,7 +922,9 @@ def _hot_row(t: HotTopic, op_budget: Optional[int] = None) -> dict:
     # 原来把 0.0 直接投影出去，前端 polBadge 落到最后一档，每条真实热榜都显示一枚
     # **绿色正向**「共识为主 0%」徽标 —— 用缺失数据断言结论。这里一律投影 None，由 UI 标「未提供」。
     heat = t.heat if (t.is_demo or t.heat) else None
-    pol = round(t.polarization, 3) if ops else None
+    # polarization 现在可空（真实 hot_list 不返回极化度）：**有观点也不代表有极化度**，
+    # 直接 round(None, 3) 会 TypeError 把整个热榜页打成 500。
+    pol = round(t.polarization, 3) if (ops and t.polarization is not None) else None
     return {"id": t.id, "title": t.title, "category": t.category, "heat": heat,
             "polarization": pol, "summary": t.summary, "url": t.url,
             "related_brands": t.related_brands or [], "is_demo": t.is_demo,
@@ -944,7 +964,9 @@ def hot_topics_list(category: str = "", q: str = "", limit: int = 20, offset: in
     lim, off = _page(limit, offset, 100)
     total = db.execute(select(func.count(HotTopic.id)).where(*conds)).scalar() or 0
     rows = db.execute(select(HotTopic).where(*conds)
-                      .order_by(desc(HotTopic.heat)).limit(lim).offset(off)).scalars().all()
+                      # 真实 hot_list 不返回热度 → heat 全 NULL，DESC 下全并列；
+                      # 补 id 兜底，保持接口返回的榜单顺序，不让分页在并列里随机漂。
+                      .order_by(desc(HotTopic.heat), HotTopic.id).limit(lim).offset(off)).scalars().all()
     # 只取分类列（原来为拿分类第二次整表加载 HotTopic，含 opinions 长文 JSON）
     real_cats = {c for (c,) in db.execute(select(HotTopic.category).where(HotTopic.org_id == org.id).distinct())}
     # 只列**本组织真有话题**的分类。原来无条件铺开 7 个演示分类常量，
@@ -952,13 +974,19 @@ def hot_topics_list(category: str = "", q: str = "", limit: int = 20, offset: in
     # 7 个永远点不出东西的死按钮，用户 2026-12-06 实拍指出。保留常量顺序，但按实有过滤。
     cats = [c for c in seed_corpus.HOT_CATEGORIES if c in real_cats]
     cats += sorted(x for x in real_cats if x and x not in cats)
-    has_demo = db.execute(select(HotTopic.id).where(HotTopic.org_id == org.id,
-                                                   HotTopic.is_demo == True).limit(1)).first() is not None  # noqa: E712
-    _notice = seed_corpus.DEMO_NOTICE if has_demo else ""
+    # 一次 distinct 拿到「有没有虚构 / 有没有真实」，避免为两个布尔各查一遍。
+    _flags = {bool(f) for (f,) in db.execute(select(HotTopic.is_demo).where(HotTopic.org_id == org.id).distinct())}
+    has_demo = True in _flags
+    # 热榜走 hot_list + question_answers，**不是** zhihu_search：
+    # 套 serve_notice 会把品牌语料的接口名印成热榜的来源声明（评委实拍指出）。
+    _notice = seed_corpus.serve_hot_notice(1 if has_demo else 0, 1 if False in _flags else 0) if total else ""
     if is_real_org and total == 0 and not zhihu_api.configured():
         _notice = REAL_ORG_NO_DEMO_NOTICE
     return {"items": [_hot_row(t, _op_budget(lim)) for t in rows], "total": total, "limit": lim, "offset": off,
-            "categories": cats, "seeded_demo": seeded, "zhihu_configured": zhihu_api.configured(),
+            # seeded_demo 的语义是「本次灌进去的是**虚构**话题」。换源后自动灌的是真实 hot_list，
+            # 只看「本次有没有灌」会把真实榜单报成 seeded_demo=True，前端据此挂虚构灰标。
+            "categories": cats, "seeded_demo": bool(seeded and has_demo),
+            "zhihu_configured": zhihu_api.configured(),
             "notice": _notice}
 
 
@@ -996,9 +1024,14 @@ def hot_topics_refresh(org: Organization = Depends(require_role("owner", "admin"
             if not title or title in seen:
                 continue
             seen.add(title)
+            _h = it.get("Heat") or it.get("HeatScore")
             rows.append(HotTopic(org_id=org.id, title=title[:400], category="知乎热榜",
-                                 heat=int(it.get("Heat") or it.get("HeatScore") or 0),
-                                 polarization=0.0, summary=services._strip(it.get("Summary") or it.get("Excerpt") or ""),
+                                 # 缺失 ≠ 0：实测 hot_list 只返回 Title/Url/ThumbnailUrl/Summary，
+                                 # 没有热度、也没有极化度。从前写 0 / 0.0，等于把「接口没说」
+                                 # 冒充成「热度为零 / 完全共识」，已改为 NULL → UI 印「未返回」。
+                                 heat=(int(_h) if _h is not None else None),
+                                 polarization=None,
+                                 summary=services._strip(it.get("Summary") or it.get("Excerpt") or ""),
                                  url=it.get("Url") or None, related_brands=[], opinions=[], is_demo=False))
         db.add_all(rows); db.commit()
         return {"ok": True, "demo": False, "count": len(rows)}
@@ -1011,12 +1044,19 @@ def hot_topics_refresh(org: Organization = Depends(require_role("owner", "admin"
     if not lock.acquire(timeout=2):
         raise HTTPException(400, "该组织正在采集，请稍后重试")
     try:
-        db.execute(delete(HotTopic).where(HotTopic.org_id == org.id, HotTopic.is_demo == True))  # noqa: E712
+        # 删除条件必须与重灌来源同口径。从前只删 is_demo==True，换源后重灌的是**真实**话题
+        # （is_demo=False），一条都删不掉 → 每点一次刷新净增 30 条（30→60→90…），
+        # 而 HotTopic 没有 (org_id,title) 唯一约束兜底。与上面真实分支同口径：整组织清空再灌。
+        db.execute(delete(HotTopic).where(HotTopic.org_id == org.id))
         n = seed_corpus.seed_hot_topics(db, org)
         db.commit()
     finally:
         lock.release()
-    return {"ok": True, "demo": True, "count": n, "notice": seed_corpus.DEMO_NOTICE}
+    # 未配密钥的演示沙盒：灌**随包语料**。换源后随包热榜是真实 hot_list，
+    # demo/notice 必须按实际灌进去的来源算，不能一律写 demo=True + 虚构声明。
+    _demo_hot = not seed_corpus.load_real_hot().get("topics")
+    return {"ok": True, "demo": _demo_hot, "count": n,
+            "notice": seed_corpus.serve_hot_notice(1 if _demo_hot else 0, 0 if _demo_hot else 1)}
 
 
 # ---------------- 深度情报中心（危机事件 / 竞品 Battlecard / VOC / KOL，全部由 mentions 动态聚合） ----------------
@@ -1094,7 +1134,14 @@ def intel_kols(limit: int = 20, offset: int = 0, list_limit: int = 20,
 
 
 def _brief_kol(k: dict) -> dict:
-    return {**k, "top_mention": _brief_ev(k.get("top_mention") or {}, 140)}
+    tm = _brief_ev(k.get("top_mention") or {}, 140)
+    # 证据数组只保留 authTip 实际消费的量：前 3 条 × 前 60 字（仍是原文连续子串，不改写）。
+    # 72 张卡各带完整证据数组要多出 ~17 KB，把 KOL 默认响应顶到 113 KB、撞穿 96 KB 闸门。
+    # 完整证据在 GET /mentions/{id} 与 Markdown 导出里一条不少。
+    ev = tm.get("ad_evidence")
+    if isinstance(ev, list):
+        tm["ad_evidence"] = [str(x)[:60] for x in ev[:3] if x]
+    return {**k, "top_mention": tm}
 
 
 @api.get("/intelligence/kols/export")
@@ -1346,7 +1393,21 @@ def list_mentions(monitor_id: Optional[int] = None, sentiment: Optional[str] = N
     demo_total = db.execute(select(func.count()).select_from(
         select(Mention.id).where(Mention.org_id == org.id, Q.demo_sql(Mention.external_id)).subquery())).scalar_one()
     page_demo = sum(1 for it in items if it.get("is_demo"))
-    notice = seed_corpus.DEMO_NOTICE if demo_total else ""
+    # 提及明细跨空间：品牌长文来自 zhihu_search（全文），热榜观点来自 question_answers（摘要，
+    # is_summary=True 是库里唯一的判别位——品牌语料实测 0 条摘要）。只吐一句 zhihu_search
+    # 等于对热榜那些条作错误的接口来源声明，故按库里实有的三类分别聚合。
+    _real = select(Mention.id).where(Mention.org_id == org.id, ~Q.demo_sql(Mention.external_id)).subquery()
+    real_total = db.execute(select(func.count()).select_from(_real)).scalar_one()
+    hot_real = db.execute(select(func.count()).select_from(
+        select(Mention.id).where(Mention.org_id == org.id, ~Q.demo_sql(Mention.external_id),
+                                 Mention.is_summary == True).subquery())).scalar_one()  # noqa: E712
+    notice = seed_corpus.mentions_notice(
+        # 声明必须描述**本次响应里真有什么**：混合组织下 ?demo=true 只剩虚构行，
+        # 此时再印一句「全部条目来自 zhihu_search 官方接口」就是对评委说假话。
+        demo_total if demo is not False else 0,
+        (real_total - hot_real) if demo is not True else 0,
+        hot_real if demo is not True else 0,
+    ) if total else ""
     return {"total": total, "items": items, "notice": notice,
             "demo_total": demo_total, "page_demo": page_demo}
 
@@ -1369,6 +1430,9 @@ def _mention(m: Mention):
             "upvotes": m.upvotes, "url": m.url, "sentiment": m.sentiment, "sentiment_score": m.sentiment_score,
             "risk_level": m.risk_level, "risk_reason": m.risk_reason, "topics": m.topics, "is_competitor": m.is_competitor,
             "matched_brand": m.matched_brand, "authenticity": m.authenticity, "analyzed": m.analyzed, "created_at": m.created_at.isoformat(),
+            # 发布时间必须单独给：真实语料是十年历史快照，created_at 是**本次装载时刻**。
+            # 只给 created_at，前端会把 2019 年的帖子显示成「今天」，趋势线也会假报成单日尖峰。
+            "published_at": (m.published_at.isoformat() if m.published_at else None),
             # V20 真实性判定的可复核依据（additive）：比例 + 原文逐字证据 + 「含推广成分」软标。
             # 老数据 ad_ratio 为 NULL → 前端不渲染比例块，**绝不显示 0%**（0.0 才是「一条推广都没有」）。
             "ad_ratio": getattr(m, "ad_ratio", None),
@@ -1385,8 +1449,11 @@ def _mention(m: Mention):
             "comments": getattr(m, "comments", None) or [],
             "author_meta": getattr(m, "author_meta", None) or {},
             "question": getattr(m, "question", None) or {},
-            "collections": getattr(m, "collections", None) or 0,
-            "comment_count": getattr(m, "comment_count", None) or 0,
+            # 缺失 ≠ 0：接口没返回收藏数 / 评论数时保持 NULL，前端印「未返回」。
+            # 从前 `or 0` 把「接口没说」压成 0，真实热榜观点（question_answers 无这两个字段）
+            # 会显示「评论 0 · 收藏 0」，读起来像「真的没人互动」。
+            "collections": getattr(m, "collections", None),
+            "comment_count": getattr(m, "comment_count", None),
             # V13 真实质量信号（additive，老数据为 NULL → 前端标「未记录」而不是 0）
             "content_type": getattr(m, "content_type", None),
             "authority_level": getattr(m, "authority_level", None),

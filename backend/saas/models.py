@@ -95,8 +95,10 @@ class Mention(Base):
     comments: Mapped[list] = mapped_column(JSON, default=list)      # 评论楼 [{author,content,upvotes,kind}]，kind: support/oppose/question/joke/official/folded
     author_meta: Mapped[dict] = mapped_column(JSON, default=dict)   # 答主画像 {followers,verified,domain,answers}
     question: Mapped[dict] = mapped_column(JSON, default=dict)      # 问题层级 {title,followers,views}
-    collections: Mapped[int] = mapped_column(Integer, default=0)    # 收藏数
-    comment_count: Mapped[int] = mapped_column(Integer, default=0)  # 评论总数（可大于已展开的评论楼条数）
+    collections: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)   # 收藏数（接口未返回 → NULL）
+    # 评论总数（可大于已展开的评论楼条数）。**可空**：question_answers 只返回
+    # ContentType/ContentToken/Url/Summary，热榜观点拿不到评论数 → NULL → 印「未返回」，绝不补 0。
+    comment_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # V13 真实质量信号（全部 additive，旧库由 init_db 补列）。
     # 原来这些字段在 DB 边界被整体丢弃 —— 这才是「前端无法按质量筛选」的根因，不是 UI 没做。
     # 缺失一律 NULL，绝不补 0/空串：0 与「接口未提供」在筛选与展示上必须可区分。
@@ -200,8 +202,12 @@ class HotTopic(Base):
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
     title: Mapped[str] = mapped_column(String(400), default="")
     category: Mapped[str] = mapped_column(String(40), default="", index=True)
-    heat: Mapped[int] = mapped_column(Integer, default=0)
-    polarization: Mapped[float] = mapped_column(Float, default=0.0)
+    # 热度 / 极化度：官方 hot_list **不返回**这两个字段（实测 field_inventory 只有
+    # Title/Url/ThumbnailUrl/Summary）。真实话题一律 NULL → 前端印「未返回」。
+    # 从前是 NOT NULL default 0，真实热榜落库写 0，界面显示「热度 0 / 极化 0%」——
+    # 那是把「接口没说」冒充成「真的为零」，已改为可空（database.py 有对应的去 NOT NULL 重建迁移）。
+    heat: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    polarization: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="")
     url: Mapped[Optional[str]] = mapped_column(String(600), nullable=True)  # 演示话题留空，绝不伪造 zhihu 链接
     related_brands: Mapped[list] = mapped_column(JSON, default=list)

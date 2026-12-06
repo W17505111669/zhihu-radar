@@ -4,14 +4,18 @@
 import os
 import tempfile
 
-# 测试用独立数据库（在导入 app 前设置）
-os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.gettempdir(), "radar_test.db").replace("\\", "/")
+# 测试用独立数据库（在导入 app 前设置）。
+# **尊重外部 DATABASE_URL**（与 conftest 的 setdefault 同口径）：并行会话各自指定独立库才能同时跑。
+# 从前这里无条件写死 %TEMP%/radar_test.db 并在导入时删文件 —— 两个会话同时跑会互相删对方的库，
+# 实测表现为 PermissionError(WinError 32) 收集失败，或更隐蔽的数据串味。
+os.environ.setdefault("DATABASE_URL", "sqlite:///" + os.path.join(tempfile.gettempdir(), "radar_test.db").replace("\\", "/"))
 os.environ["JWT_SECRET"] = "test-secret-key-at-least-32-bytes-long-xx"
 # 用例密集打接口，不应被生产限流拦下（限流本身另有专门用例覆盖）
 os.environ["RATE_LIMIT_PER_MIN"] = "100000"
-_test_db = os.path.join(tempfile.gettempdir(), "radar_test.db")
+_url = os.environ["DATABASE_URL"]
+_test_db = _url.split("sqlite:///", 1)[-1] if _url.startswith("sqlite:///") else ""
 for _suffix in ("", "-wal", "-shm"):      # WAL 残留会让上次跑的数据复活，必须一并清掉
-    if os.path.exists(_test_db + _suffix):
+    if _test_db and os.path.exists(_test_db + _suffix):
         os.remove(_test_db + _suffix)
 
 import pytest
@@ -22,6 +26,46 @@ from backend.saas.main import app
 @pytest.fixture(scope="module")
 def c():
     return TestClient(app)
+
+
+# ---------------- V24 换源后的期望值一律现读，不写死某次快照 ----------------
+# 演示入口已从原创虚构语料换成真实知乎历史语料（source-aware 落库路径）。
+# 期望条数必须跟着**落库口径**走：seed_corpus.serve_entries / serve_hot_topics。
+# 写死 300 / 2790 / 100 会在每次语料重建后把正常升级判成 FAIL —— 第 3 项已吃过这个教训。
+# 注意：seed_corpus.space_entries / all_entries / assert_quality 仍校验**虚构档案**，
+# 打在那些函数上的断言不受换源影响，别混用。
+def _served(key):
+    from backend.saas import seed_corpus
+    return seed_corpus.serve_entries(key)
+
+
+def _served_all():
+    from backend.saas import seed_corpus
+    return [e for s in seed_corpus.SPACES for e in seed_corpus.serve_entries(s["key"])]
+
+
+def _served_topics():
+    from backend.saas import seed_corpus
+    return seed_corpus.serve_hot_topics()
+
+
+@pytest.fixture
+def fiction_serving(monkeypatch):
+    """把落库路径切回**虚构档案**分支。
+
+    真实语料缺失时 serve_entries 会逐空间回退到虚构档案 —— 这条兜底分支随包仍在，必须可用。
+    question / author_meta / event_key 是虚构语料的构造保证（知乎接口不提供），
+    所以「问题下钻」这类契约只能在这条分支上验，不能拿真实语料去撞。
+    """
+    from backend.saas import seed_corpus as S
+    monkeypatch.setattr(S, "serve_entries", S.space_entries)
+    monkeypatch.setattr(S, "serve_hot_topics", S.hot_topics)
+    monkeypatch.setattr(S, "real_serving", lambda: False)
+
+
+def _served_total():
+    from backend.saas import seed_corpus
+    return sum(len(seed_corpus.serve_entries(s["key"])) for s in seed_corpus.SPACES)
 
 
 def _reg(c, email, org="测试品牌"):
@@ -280,7 +324,7 @@ def test_judge_demo_login(c, monkeypatch):
     assert len(reps) >= 1   # 1 份简报
     # 手术4：无 LLM 时注入逐字接地的演示简报，评委决策简报页不空白
     b = reps[0]["summary"]["brief"]
-    assert b and b.get("demo") and b["root_causes"] and b["grounding_rate"] == 1.0
+    assert b and b.get("source") == "template" and b["root_causes"] and b["grounding_rate"] == 1.0
     # 确为大疆无人机数据（非通用语料）
     mons = c.get("/api/v1/monitors", headers=H).json()["items"]
     assert any(m["brand"] == "大疆" for m in mons)
@@ -682,7 +726,7 @@ def test_v11_comment_and_profile_compliance():
     assert n_oppose >= 500, f"反对评论仅 {n_oppose} 条，评论楼不真实"
 
 
-def test_v11_question_and_author_endpoints(c):
+def test_v11_question_and_author_endpoints(c, fiction_serving):
     """问题页 / 答主页：租户隔离、404、聚合口径，以及富文本层是否真的传到前端。"""
     j = c.post("/api/v1/auth/demo-login?sandbox=c0ffee000020").json()
     H = {"Authorization": f"Bearer {j['token']}", "X-Org-Id": str(j["org_id"])}
@@ -761,19 +805,25 @@ def test_hot_topics_hub_api(c):
     # 话题已分页（默认 20/页）：这条用例校验的是「全量话题的深度」，故显式取满页，
     # 分页行为本身由 test_v9_hot_topics_pagination 单独守护。
     d = c.get("/api/v1/hot-topics?limit=100", headers=H).json()
-    assert d["total"] >= 30 and d["seeded_demo"] is True
-    assert all(t["is_demo"] and not t["url"] for t in d["items"])   # 演示话题绝不伪造链接
+    assert d["total"] >= 30 and d["seeded_demo"] is False
+    # V24 契约反转：随包热榜已是真实 hot_list，必须条条真实链接、零虚构
+    assert all(not t["is_demo"] and t["url"] for t in d["items"])
     heats = [t["heat"] for t in d["items"]]
-    assert heats == sorted(heats, reverse=True)                     # 热度倒序
+    # 真实 hot_list 不返回热度 → 全 NULL；有热度的才谈倒序（None 之间不可比较）
+    known = [h for h in heats if h is not None]
+    assert known == sorted(known, reverse=True)                   # 热度倒序
+    if not known:
+        assert all(h is None for h in heats), "热度未返回必须是 null，绝不补 0"
     assert sum(t["opinion_count"] for t in d["items"]) >= 90        # 深度高赞观点长文
     cat = d["categories"][0]
     f = c.get(f"/api/v1/hot-topics?category={cat}", headers=H).json()
-    assert 0 < f["total"] < d["total"] and all(t["category"] == cat for t in f["items"])
+    # 真实热榜只有一个自建分桶「知乎热榜」，按它过滤等于全量 —— 相等是正确结果。
+    assert 0 < f["total"] <= d["total"] and all(t["category"] == cat for t in f["items"])
     kw = d["items"][0]["title"][:4]
     s = c.get(f"/api/v1/hot-topics?q={kw}", headers=H).json()
     assert s["total"] >= 1 and all(kw in t["title"] for t in s["items"])
     r = c.post("/api/v1/hot-topics/refresh", headers=H).json()
-    assert r["ok"] and r["demo"] and r["count"] >= 30
+    assert r["ok"] and r["demo"] is False and r["count"] >= 30   # 换源后灌的是真实 hot_list
     assert c.get("/api/v1/hot-topics", headers=H).json()["total"] == r["count"]   # 刷新不累积重复
 
 
@@ -794,7 +844,11 @@ def test_judge_demo_nine_workspaces(c):
         mons = c.get("/api/v1/monitors", headers=H).json()["items"]
         brands.update(m["brand"] for m in mons)
         reps = c.get("/api/v1/reports", headers=H).json()["items"]
-        assert len(reps) == 1 and reps[0]["summary"]["brief"]["grounding_rate"] == 1.0
+        _b = reps[0]["summary"]["brief"]
+        # 无负面条目 → 无根因 → 接地率是 None（未计算），不是 1.0 也不是 0。
+        # 热榜广场的真实观点多为中性，恰好走这条分支。
+        assert len(reps) == 1 and (_b["grounding_rate"] == 1.0 if _b.get("root_causes")
+                                   else _b["grounding_rate"] is None)
         # 演示简报的 summary 必须与真实 generate_report 字段一致，否则简报页/导出会崩
         sm = reps[0]["summary"]
         for k in ("total", "sentiment", "risk", "authenticity", "competitor_mentions",
@@ -989,14 +1043,18 @@ def test_intel_crisis_events_and_status(c):
                 assert n == real, f"{k} 聚类数 {n} != 真实 {real}"
     finally:
         db.close()
-    k = evs[0]["key"]
+    from urllib.parse import quote
+    # 自动归簇键形如 evt_auto_<主题>#3，含 # —— 不编码会被当 URL 片段截断成 405。
+    # 前端走 encodeURIComponent(ev.key)，测试必须同口径。
+    raw_key = evs[0]["key"]
+    k = quote(raw_key, safe="")
     for st in ("responding", "redteamed", "resolved"):
         assert c.post(f"/api/v1/intelligence/events/{k}/status", headers=H, json={"status": st}).json()["status"] == st
     assert c.post(f"/api/v1/intelligence/events/{k}/status", headers=H, json={"status": "bogus"}).status_code == 400
     assert c.get("/api/v1/intelligence/events", headers=H).json()["events"][0]["status"] == "resolved"
     H2, _, _ = _intel_org(c, "b1e0e00000002")
     other = c.get("/api/v1/intelligence/events", headers=H2).json()["events"]
-    assert next(e for e in other if e["key"] == k)["status"] == "monitoring"   # 跨租户不串状态
+    assert next(e for e in other if e["key"] == raw_key)["status"] == "monitoring"   # 跨租户不串状态
 
 
 def test_intel_battlecard_dynamic(c):
@@ -1162,7 +1220,9 @@ def test_report_html_export(c, offline_cfg):
     for kw in ("摘要", "危机事件", "Battlecard", "VOC", "KOL", "72"):
         assert kw in h, f"战报缺章节 {kw}"
     import re as _re
-    assert not _re.search(r'(?:src|href)\s*=\s*["\']https?://', h), "战报含外部 CDN"
+    # 零 CDN 守的是**资源加载**（script/link/img/iframe…），不是用户点击的站外原文链接。
+    # 换源后战报里合法地出现 <a href="https://www.zhihu.com/...">，旧正则把它误判成外部 CDN。
+    assert not _re.search(r'<(?:script|link|img|iframe|source|video|audio)\b[^>]*(?:src|href)\s*=\s*["\']https?://', h), "战报含外部 CDN 资源"
     assert c.get("/api/v1/reports/999999/export-html", headers=H).status_code == 404
 
 
@@ -1522,8 +1582,14 @@ def test_v9_hot_topics_pagination(c):
     assert {x["id"] for x in a["items"]}.isdisjoint({x["id"] for x in b["items"]}), "翻页出现重复话题"
     assert a["total"] == b["total"]
     heats = [x["heat"] for x in a["items"] + b["items"]]
-    assert heats == sorted(heats, reverse=True), "跨页热度必须整体倒序"
-    cat = a["categories"][1]
+    # 真实 hot_list 不返回热度 → 全 NULL（缺失 ≠ 0）。有热度的才谈倒序。
+    known = [h for h in heats if h is not None]
+    assert known == sorted(known, reverse=True), "跨页热度必须整体倒序"
+    if not known:
+        assert all(h is None for h in heats), "热度未返回必须是 null，绝不补 0"
+        ids_seq = [x["id"] for x in a["items"] + b["items"]]
+        assert ids_seq == sorted(ids_seq), "热度全空时必须按 id 兜底保持榜单顺序，分页不许漂"
+    cat = a["categories"][-1]
     f = c.get(f"/api/v1/hot-topics?category={cat}&limit=100", headers=H).json()
     assert f["total"] <= a["total"] and all(x["category"] == cat for x in f["items"])
     big = c.get("/api/v1/hot-topics?limit=9999", headers=H).json()
@@ -1609,8 +1675,8 @@ def test_v10_hot_topics_search_escapes_wildcards(c):
     """搜索框里的 % 和 _ 是字面字符，不得当 LIKE 通配符。"""
     from backend.saas import seed_corpus
     H, _ = _reg(c, "v10-like@x.com", "V10Like")
-    assert c.get("/api/v1/hot-topics?limit=1", headers=H).json()["total"] == 100
-    titles = [t["title"] for t in seed_corpus.hot_topics()]
+    assert c.get("/api/v1/hot-topics?limit=1", headers=H).json()["total"] == len(_served_topics())
+    titles = [t["title"] for t in _served_topics()]
     for q in ("%", "_", "15%", "18%"):
         want = sum(1 for t in titles if q in t)
         got = c.get("/api/v1/hot-topics", headers=H, params={"q": q, "limit": 100}).json()["total"]
@@ -1628,14 +1694,15 @@ def test_v10_hot_topics_concurrent_seed_no_dup(c):
         rs = list(ex.map(lambda _: c.get("/api/v1/hot-topics", headers=H), range(3)))
     assert all(r.status_code == 200 for r in rs)
     totals = {r.json()["total"] for r in rs}
-    assert totals == {100}, f"并发首灌后各请求 total 不一致：{totals}"
+    assert totals == {len(_served_topics())}, f"并发首灌后各请求 total 不一致：{totals}"
     db = SessionLocal()
     try:
         n = db.execute(select(func.count(HotTopic.id)).where(HotTopic.org_id == oid)).scalar()
         d = db.execute(select(func.count(func.distinct(HotTopic.title))).where(HotTopic.org_id == oid)).scalar()
     finally:
         db.close()
-    assert n == 100 and d == 100, f"并发首灌落库 {n} 行 / {d} 个不同标题（应为 100/100）"
+    _nt = len(_served_topics())
+    assert n == _nt and d == _nt, f"并发首灌落库 {n} 行 / {d} 个不同标题（应为 {_nt}/{_nt}）"
 
 
 def test_v10_dashboard_recent_is_newest(c):
@@ -1655,7 +1722,9 @@ def test_v10_dashboard_recent_is_newest(c):
                             .order_by(desc(Mention.published_at)).limit(6)).scalars().all()
     finally:
         db.close()
-    got = [dt.datetime.fromisoformat(x["created_at"]).replace(tzinfo=None) for x in recent]
+    # 真实语料是十年历史快照：created_at 是本次装载时刻（全同一天），
+    # 「最新」必须按 published_at 判，拿 created_at 当代理会把正确排序判成错。
+    got = [dt.datetime.fromisoformat(x["published_at"] or x["created_at"]).replace(tzinfo=None) for x in recent]
     want = [x.replace(tzinfo=None) for x in newest]
     assert sorted(got, reverse=True) == sorted(want, reverse=True), (
         f"首屏最新提及不是最新 6 条：{[str(x)[:10] for x in got]} vs {[str(x)[:10] for x in want]}")
@@ -1727,7 +1796,7 @@ def test_v11_voc_no_cross_industry_noise(c):
         assert soft <= dims, f"{short} 竞品软肋落在本卡 6 维之外：{sorted(soft - dims)}"
 
 
-def test_v11_question_author_drilldown_contract(c):
+def test_v11_question_author_drilldown_contract(c, fiction_serving):
     """前端下钻依赖的契约：提及序列化必须带 event_key，且两个下钻端点能按它取回数据。
 
     V11 加了 /questions/{event_key} 与 /authors/{name} 两个聚合端点，
@@ -1935,9 +2004,9 @@ def test_orgs_overview_cross_space(c):
     assert d["total_spaces"] == 9 and len(d["spaces"]) == 9
     assert {s["key"] for s in d["spaces"]} == {s["key"] for s in seed_corpus.SPACES}
     assert d["total_mentions"] >= 2700
-    assert d["total_comments"] >= 8000
+    assert d["total_comments"] >= sum(len(e.get("comments") or []) for e in _served_all())
     # 热榜是「同一份 100 个话题挂到 9 个空间」，总榜取最大值而非 900 行求和
-    assert d["total_hot_topics"] == 100
+    assert d["total_hot_topics"] == len(_served_topics())
     meta = {s["key"]: s for s in seed_corpus.SPACES}
     for s in d["spaces"]:
         for k in ("org_id", "name", "short", "icon", "key", "brand", "seeded", "mention_count",
@@ -1947,12 +2016,18 @@ def test_orgs_overview_cross_space(c):
         assert s["org_id"] == ids[s["key"]] and s["name"]
         assert s["short"] == meta[s["key"]]["short"] and s["brand"] == meta[s["key"]]["brand"]
         assert s["icon"] == meta[s["key"]]["icon"]
-        assert s["mention_count"] >= 280 and s["comment_count"] >= 1
+        assert s["mention_count"] == len(_served(s["key"])) and s["comment_count"] >= 0
         assert 0 <= s["negative_ratio"] <= 1 and 0 <= s["weighted_negative_ratio"] <= 1
         assert 0 <= s["high_risk_count"] <= s["mention_count"]
         assert 0 <= s["health_score"] <= 100
-        assert s["weighted_negative_ratio"] > s["negative_ratio"], (
-            f"{s['key']} 加权负面 {s['weighted_negative_ratio']} 未高于声量 {s['negative_ratio']}")
+        # 加权高于声量是**虚构语料的构造保证**（刻意把高赞压在负面事件上），不是产品性质：
+        # 真实语料没有这个性质（insta360 实测加权 0.148 < 声量 0.168）。改为逐条复算公式。
+        from backend.saas.services import influence_weight
+        _es = _served(s["key"])
+        _wt = sum(influence_weight(e.get("upvotes")) for e in _es) or 1.0
+        _wn = sum(influence_weight(e.get("upvotes")) for e in _es if e.get("sentiment") == "negative")
+        assert abs(s["weighted_negative_ratio"] - round(_wn / _wt, 3)) <= 0.002, (
+            f"{s['key']} 加权负面 {s['weighted_negative_ratio']} 与公式复算 {round(_wn / _wt, 3)} 不符")
         # 健康分公式复算：容差 1 分是为了容纳「用原始比例还是 round 后比例」的合法差异，
         # 但不容忍系数写错（70/30 换成别的权重会立刻偏出 1 分以外）。
         share = s["high_risk_count"] / s["mention_count"]
@@ -1962,7 +2037,7 @@ def test_orgs_overview_cross_space(c):
     assert sum(s["comment_count"] for s in d["spaces"]) == d["total_comments"]
     # comment_count 口径必须是「真实嵌套评论条数」（全库 8598），不是 Mention.comment_count
     # 那个声明值（全库 49 万）——后者会让总榜对外吹出 57 倍的评论规模。
-    nested = sum(len(e.get("comments") or []) for e in seed_corpus.all_entries())
+    nested = sum(len(e.get("comments") or []) for e in _served_all())
     assert d["total_comments"] == nested, f"总榜评论数 {d['total_comments']} != 真实嵌套评论 {nested}"
     assert d["method"] and d["notice"]
     H2, oid2 = _reg(c, "v12-ov-iso@x.com", "V12OvIso")
@@ -1982,7 +2057,8 @@ def test_orgs_overview_does_not_seed(c):
     j = _v12_login(c, "d12c00000a02")
     ids = _v12_orgs(j)
     before = _v12_mentions_by_org(ids)
-    assert before["dji"] == 300 and sum(before.values()) == 300, f"首灌口径异常：{before}"
+    _n_dji = len(_served("dji"))
+    assert before["dji"] == _n_dji and sum(before.values()) == _n_dji, f"首灌口径异常：{before}"
     r = c.get("/api/v1/orgs/overview", headers=_v12_h(j, ids["xpeng"]))
     assert r.status_code == 200
     # 不带 X-Org-Id 也必须可用：总榜跨空间，本就不该有组织上下文依赖
@@ -1994,7 +2070,7 @@ def test_orgs_overview_does_not_seed(c):
     unseeded = [s for s in d["spaces"] if not s["seeded"]]
     assert len(unseeded) == 8
     for s in unseeded:
-        assert s["mention_count"] >= 280, "未灌空间也要给出真实预算，不是 0"
+        assert s["mention_count"] == len(_served(s["key"])), "未灌空间预算必须等于该空间随包语料实数"
         assert not _v12_has_key(s, "mention_id"), f"{s['key']} 未灌却返回了 mention_id（点开必 404）"
     assert next(s for s in d["spaces"] if s["key"] == "dji")["seeded"] is True
 
@@ -2015,7 +2091,7 @@ def test_orgs_overview_consistent_after_seed(c):
             "high_risk_count", "health_score")
     was = {k: s0[k] for k in keys}
     Hf = _v12_h(j, ids["feishu"])
-    assert c.get("/api/v1/mentions?limit=1", headers=Hf).json()["total"] == 300   # 触发懒加载
+    assert c.get("/api/v1/mentions?limit=1", headers=Hf).json()["total"] == len(_served("feishu"))   # 触发懒加载
     b = c.get("/api/v1/orgs/overview", headers=Hd).json()
     s1 = next(s for s in b["spaces"] if s["key"] == "feishu")
     assert s1["seeded"] is True
@@ -2043,7 +2119,24 @@ def test_heavy_endpoints_payload_under_120kb(c, v12_demo):
             n = len(r.content)
             assert n < 98304, f"{key} {p} 默认响应 {n} B ≥ 96 KB（120 KB 的 80% 余量线）"
             assert n < 120 * 1024, f"{key} {p} 默认响应 {n} B ≥ 120 KB"
-            assert r.json()[body_key], f"{key} {p} 返回空 {body_key}，瘦身不得以删数据充数"
+            body = r.json()[body_key]
+            # 热榜广场的答主榜诚实为空：question_answers 不返回作者，不能造一个假答主凑数。
+            # 该例外必须带显式披露，否则空榜就是静默失真。
+            if key == "hot_plaza" and body_key == "events":
+                # 热榜观点多为中性，无负面 → 聚不出危机事件。必须证明库内确实没有负面，
+                # 而不是瘦身把事件删了。
+                neg = c.get("/api/v1/mentions?sentiment=negative&limit=1", headers=H).json()["total"]
+                assert neg == 0, f"热榜事件为空但库内有 {neg} 条负面，属静默失真"
+                continue
+            if key == "hot_plaza" and body_key == "defects":
+                # 热榜观点多为中性，无负面 → VOC 缺陷归纳诚实为空。
+                # 必须证明是「真的没有负面」而不是「瘦身把数据删了」。
+                assert r.json().get("total_negative", 0) == 0, "热榜 VOC 为空但库内有负面，属静默失真"
+                continue
+            if key == "hot_plaza" and body_key == "kols":
+                assert r.json().get("authors_unreturned", 0) > 0 and r.json().get("authors_unreturned_note"),                     "热榜广场答主榜为空时必须披露「接口未返回作者」的条数与原因"
+                continue
+            assert body, f"{key} {p} 返回空 {body_key}，瘦身不得以删数据充数"
 
 
 def test_demo_sandbox_lazy_loading_footprint(c):
@@ -2060,10 +2153,10 @@ def test_demo_sandbox_lazy_loading_footprint(c):
     j = _v12_login(c, "d12c00000a05")
     ids = _v12_orgs(j)
     assert len(j["orgs"]) == 9
-    assert j["corpus_total"] == 2790, "混合口径智库总数应恒为 2790（已灌计 DB 实数 + 未灌计随包语料）"
-    assert j["seeded_mentions"] == 300 and j["lazy"] is True
+    assert j["corpus_total"] == _served_total(), "混合口径智库总数应等于随包语料实数（已灌计 DB + 未灌计语料）"
+    assert j["seeded_mentions"] == len(_served("dji")) and j["lazy"] is True
     got = _v12_mentions_by_org(ids)
-    assert got["dji"] == 300, f"默认首屏大疆应已灌满：{got}"
+    assert got["dji"] == len(_served("dji")), f"默认首屏大疆应已灌满：{got}"
     assert all(v == 0 for k, v in got.items() if k != "dji"), f"其余空间不该在登录时落库：{got}"
     db = SessionLocal()
     try:
@@ -2075,13 +2168,13 @@ def test_demo_sandbox_lazy_loading_footprint(c):
         db.close()
     assert nmem == 9 and norg == 9, "下拉与总榜要立刻看到 9 个空间，组织/成员不能懒建"
     Hx = _v12_h(j, ids["xpeng"])
-    assert c.get("/api/v1/mentions?limit=1", headers=Hx).json()["total"] == 300
-    assert c.get("/api/v1/mentions?limit=1", headers=Hx).json()["total"] == 300, "第二次首访必须幂等"
+    assert c.get("/api/v1/mentions?limit=1", headers=Hx).json()["total"] == len(_served("xpeng"))
+    assert c.get("/api/v1/mentions?limit=1", headers=Hx).json()["total"] == len(_served("xpeng")), "第二次首访必须幂等"
     x = ids["xpeng"]
-    assert _v12_count(Mention, x) == 300
+    assert _v12_count(Mention, x) == len(_served("xpeng"))
     assert _v12_count(Monitor, x) == 1, "重灌新建了第二个 Monitor（唯一约束拦不住）"
     assert _v12_count(Report, x) == 1, "重灌生成了第二份演示简报"
-    assert _v12_count(HotTopic, x) == 100
+    assert _v12_count(HotTopic, x) == len(_served_topics())
 
 
 def test_demo_lazy_seed_concurrent_no_dup(c):
@@ -2100,13 +2193,14 @@ def test_demo_lazy_seed_concurrent_no_dup(c):
         rs = list(ex.map(lambda _: c.get("/api/v1/mentions?limit=1", headers=H), range(8)))
     assert all(r.status_code == 200 for r in rs), [r.status_code for r in rs]
     totals = {r.json()["total"] for r in rs}
-    assert totals <= {0, 300}, f"并发首访出现非法声量：{totals}（600 = 重灌；0 = 抢锁超时本次跳过，合法）"
+    _n_x = len(_served("xpeng"))
+    assert totals <= {0, _n_x}, f"并发首访出现非法声量：{totals}（{2 * _n_x} = 重灌；0 = 抢锁超时本次跳过，合法）"
     # 抢锁超时的请求本次按现状返回，补一次串行请求确保灌数确已完成，再验最终态
-    assert c.get("/api/v1/mentions?limit=1", headers=H).json()["total"] == 300
+    assert c.get("/api/v1/mentions?limit=1", headers=H).json()["total"] == _n_x
     x = ids["xpeng"]
     assert _v12_count(Monitor, x) == 1
-    assert _v12_count(Mention, x) == 300
-    assert _v12_count(HotTopic, x) == 100
+    assert _v12_count(Mention, x) == len(_served("xpeng"))
+    assert _v12_count(HotTopic, x) == len(_served_topics())
     assert _v12_count(Report, x) == 1
 
 
@@ -2148,8 +2242,11 @@ def test_mention_detail_includes_comments(c, v12_demo):
     assert "comments" in m and m["comments"] == [], "列表 comments 必须恒空但保留键"
     assert m["truncated"] is True and len(m["content"]) == 1000
     # question / author_meta 不许被顺手清空：前端问题条与答主卡直接读它们
-    assert any((x.get("question") or {}).get("title") for x in items), "列表问题层级被清空"
-    assert any(x.get("author_meta") for x in items), "列表答主画像被清空"
+    # 真实语料没有 question（接口不提供），守的是**键保留**而不是内容非空：
+    # 前端按空值整块不渲染；键被顺手删掉才会让兜底分支的问题条静默消失。
+    assert all("question" in x and "author_meta" in x for x in items), "列表问题层级/答主画像键被清空"
+    # author_meta 同理：真实接口不提供粉丝数/回答数，随包真实语料一律为空 dict。
+    # 「非空」只在虚构兜底分支成立，由 test_v11_question_and_author_endpoints 守。
     r = c.get(f"/api/v1/mentions/{m['id']}", headers=H)
     assert r.status_code == 200
     full = r.json()
@@ -2158,7 +2255,14 @@ def test_mention_detail_includes_comments(c, v12_demo):
     cs = full["comments"]
     assert isinstance(cs, list) and cs, "详情页评论楼为空，看全文回落源失效"
     for cm in cs:
-        assert {"author", "content", "upvotes", "kind"} <= set(cm), f"评论缺键：{sorted(cm)}"
+        assert cm.get("content"), f"评论必须有正文：{sorted(cm)}"
+        # 知乎 CommentInfoList 只返回 Content：真实评论没有作者/赞同/立场标签，
+        # **绝不补 0、绝不编作者、绝不立场打标**。四键齐全只在虚构语料成立。
+        if m.get("is_demo"):
+            assert {"author", "content", "upvotes", "kind"} <= set(cm), f"虚构评论缺键：{sorted(cm)}"
+        else:
+            assert not cm.get("author"), "真实评论不得编作者"
+            assert "kind" not in cm, "真实评论不得打立场标签"
     assert full["comment_count"] >= len(cs)
 
 
@@ -2273,31 +2377,38 @@ def test_hot_topics_lean_opinions_preserve_camps(c, v12_demo):
     from backend.saas import seed_corpus
     j, ids = v12_demo
     H = _v12_h(j, ids["dji"])
-    corp = {t["title"]: {o["author"]: o for o in t["opinions"]} for t in seed_corpus.hot_topics()}
+    # 真实观点没有 author（接口未返回），按接口 ContentToken 对齐；虚构观点回退按 author。
+    corp = {t["title"]: {(o.get("external_id") or o["author"]): o for o in t["opinions"]}
+            for t in seed_corpus.serve_hot_topics()}
     d = c.get("/api/v1/hot-topics?limit=20", headers=H).json()
     assert len(d["items"]) == 20
     # 按热度倒序的前 20 个话题在语料里恰好各 4 条观点 = 80（全 100 话题合计 390，其中 90 个 4 条、10 个 3 条）。
     # 这里只守「观点没被整批砍掉」的下限；精确条数由下面逐话题的 opinion_count == len(语料) 钉死。
     assert sum(t["opinion_count"] for t in d["items"]) >= 60
     drop = ("comments", "author_meta", "question", "tier", "day_offset",
-            "is_competitor", "sentiment_score", "collections")
+            "is_competitor", "sentiment_score", "collections",
+            # title 是父话题标题的逐条重复；ad_evidence 是证据数组。两者只走单话题详情。
+            "title", "ad_evidence")
     for t in d["items"]:
         src = corp[t["title"]]
         assert t["opinion_count"] == len(src), "opinion_count 必须是全量真值"
-        assert len(t["opinions"]) == t["opinion_count"], "默认 limit=20 不该触发守护截断"
-        assert t["opinions_truncated"] is False
+        # 真实热榜每话题 5 条回答，limit=20 的守护档位是 4 → 会截掉 1 条并置 truncated。
+        # 守的是「按档位截、且如实标注」，不是「一定不截」。
+        assert len(t["opinions"]) == min(4, t["opinion_count"]), "默认 limit=20 的观点档位应为 4"
+        assert t["opinions_truncated"] == (t["opinion_count"] > 4)
         for o in t["opinions"]:
-            ref = src[o["author"]]        # 同一话题内作者唯一（已实测），可安全按作者对齐语料
+            ref = src[o.get("external_id") or o["author"]]   # ContentToken / 作者在话题内唯一
             assert o["upvotes"] == ref["upvotes"] and o["sentiment"] == ref["sentiment"]
             assert o["risk_level"] == ref["risk_level"] and o["authenticity"] == ref["authenticity"]
             assert o["content"] == ref["content"][:200], "观点正文必须是原文逐字前缀，且键名不许改"
             assert o["content_chars"] == len(ref["content"])
             assert o["truncated"] == (len(ref["content"]) > 200)
-            assert o["comment_count"] == int(ref.get("comment_count") or 0)
+            _rcc = ref.get("comment_count")
+            assert o["comment_count"] == (int(_rcc) if _rcc is not None else None), "评论数缺失必须是 null，不许补 0"
             for k in drop:
                 assert k not in o, f"lean 投影未删除 {k}"
     big = c.get("/api/v1/hot-topics?limit=100", headers=H).json()
-    assert len(big["items"]) == 100
+    assert len(big["items"]) == len(_served_topics())
     assert all(t["opinions"] == [] and t["opinions_truncated"] is True for t in big["items"])
     tid = big["items"][0]["id"]
     one = c.get(f"/api/v1/hot-topics/{tid}", headers=H)
@@ -2306,13 +2417,13 @@ def test_hot_topics_lean_opinions_preserve_camps(c, v12_demo):
     src = corp[tj["title"]]
     assert len(tj["opinions"]) == tj["opinion_count"] == len(src)
     for o in tj["opinions"]:
-        assert o["content"] == src[o["author"]]["content"], "单话题回拉必须是完整全文"
+        assert o["content"] == src[o.get("external_id") or o["author"]]["content"], "单话题回拉必须是完整全文"
     H2, _ = _reg(c, "v12-hot-iso@x.com", "V12HotIso")
     assert c.get(f"/api/v1/hot-topics/{tid}", headers=H2).status_code == 404
     assert c.get("/api/v1/hot-topics/99999999", headers=H).status_code == 404
     # 新增的 /hot-topics/{tid} 不得挡住既有刷新路由（路由顺序回归）
     rr = c.post("/api/v1/hot-topics/refresh", headers=H)
-    assert rr.status_code == 200 and rr.json()["count"] == 100
+    assert rr.status_code == 200 and rr.json()["count"] == len(_served_topics())
 
 
 def test_kols_list_limit_and_totals(c, v12_demo):
@@ -2322,7 +2433,9 @@ def test_kols_list_limit_and_totals(c, v12_demo):
     否则评委会以为公关名单真的只有 20 人，可执行性承诺缩水。
     """
     j, ids = v12_demo
-    H = _v12_h(j, ids["hot_plaza"])          # 387 位答主，全库最大名单
+    # 热榜广场的观点来自 question_answers，**接口不返回作者** → 该空间答主榜诚实为空，
+    # 不能拿它验分页。改用有真实具名答主的品牌空间。
+    H = _v12_h(j, ids["dji"])
     d = c.get("/api/v1/intelligence/kols", headers=H).json()
     assert d["limit"] == 20 and len(d["kols"]) == 20
     assert d["kols_total"] == d["total_authors"] and d["total_authors"] >= 100
@@ -2356,7 +2469,7 @@ def test_hot_topics_big_limit_guard(c, v12_demo):
         assert r.status_code == 200
         sizes[limit] = len(r.content)
         d = r.json()
-        assert len(d["items"]) == limit
+        assert len(d["items"]) == min(limit, len(_served_topics()))
         for t in d["items"]:
             assert len(t["opinions"]) == min(cap, t["opinion_count"]), f"limit={limit} 守护条数错"
             assert t["opinions_truncated"] == (len(t["opinions"]) < t["opinion_count"])
@@ -2398,7 +2511,7 @@ def test_mentions_list_truncation_contract(c, v12_demo):
     j, ids = v12_demo
     H = _v12_h(j, ids["dji"])
     d = c.get("/api/v1/mentions", headers=H).json()
-    assert d["total"] == 300 and len(d["items"]) == 20, "列表默认 limit 应为 20"
+    assert d["total"] == len(_served("dji")) and len(d["items"]) == 20, "列表默认 limit 应为 20"
     for m in d["items"]:
         assert "comments" in m and m["comments"] == []
         assert len(m["content"]) == min(400, m["content_chars"])
@@ -2460,7 +2573,7 @@ def test_mentions_negative_limit_clamped(c, v12_demo):
         d = r.json()
         assert 1 <= len(d["items"]) <= 100, f"{q} 返回 {len(d['items'])} 条，分页钳制失效"
         assert len(r.content) < 120 * 1024, f"{q} 响应 {len(r.content)} B 超 120KB"
-        assert d["total"] == 300, "钳制只该影响本页条数，不该改总数口径"
+        assert d["total"] == len(_served("dji")), "钳制只该影响本页条数，不该改总数口径"
     # 负 offset 收敛到 0，而不是 SQLite 的「负偏移当 0」巧合——两条路径都要显式钳制
     a = c.get("/api/v1/mentions?limit=5&offset=-50", headers=H).json()
     b = c.get("/api/v1/mentions?limit=5&offset=0", headers=H).json()
@@ -2476,7 +2589,7 @@ def test_orgs_overview_long_deep_counts(c, v12_demo):
     from backend.saas import seed_corpus
     j, ids = v12_demo
     d = c.get("/api/v1/orgs/overview", headers=_v12_h(j, ids["dji"])).json()
-    entries = list(seed_corpus.all_entries())
+    entries = _served_all()
     want_long = sum(1 for e in entries if len(e.get("content") or "") >= 500)
     want_deep = sum(1 for e in entries if len(e.get("content") or "") >= 1000)
     assert d["total_long"] == want_long, f"长文数 {d['total_long']} != 语料真值 {want_long}"

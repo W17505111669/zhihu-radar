@@ -145,6 +145,8 @@ _RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 _SEVERITY_WEIGHT = {"critical": 100.0, "high": 75.0, "medium": 45.0, "low": 20.0}
 _EVENT_STATUSES = {"monitoring": "待处置", "responding": "处置中", "redteamed": "已压测", "resolved": "已闭环"}
 _AUTH_CN = {"real_user": "真实用户", "suspected_ad": "软广", "suspected_troll": "水军", "sarcasm": "反串"}
+# 导出给公关/法务读的中文清单里不能出现 positive/negative/neutral 原值
+_SENTI_CN = {"positive": "正面", "negative": "负面", "neutral": "中性"}
 _LIST_LABELS = {"pr_priority": "🔴 重点公关沟通", "seeding_candidates": "🟢 潜力种草合作",
                 "legal_watch": "⚠ 软广水军线索 · 待人工复核"}
 
@@ -167,10 +169,12 @@ _DIMENSIONS = [
     ("imaging", "影像画质", ["画质", "影像", "拍照", "摄像", "相机", "传感器", "夜景", "逆光", "宽容度", "动态范围",
                           "防抖", "果冻", "色彩", "解析力", "云台", "全景", "拍摄", "成像", "噪点", "暗光", "涂抹",
                           "rocksteady", "flowstate", "hypersmooth"]),
-    ("obstacle", "避障安全", ["避障", "炸机", "障碍", "视觉", "双目", "全向", "刹停", "飞丢", "失控", "坠",
-                          "限飞", "误判", "感知", "撞击"]),
+    ("obstacle", "避障安全", ["避障", "炸机", "双目", "全向避", "刹停", "飞丢", "限飞", "撞击", "炸桨"]),
     # 「安全」「事故」「撞」过于通用：食品安全/生产事故/撞色都会误命中，
     # 扩到茶饮与 SaaS 后「避障安全」凭空冲进它们的 Top6。只保留无人机/智驾专有词。
+    # 2026-12-06 换真实语料后又抓到一批同样通用的词，实测在霸王茶姬空间命中：
+    # 视觉 26（视觉设计）、感知 5（消费者感知）、误判 4（误判市场）、坠 4（坠落式下滑）、
+    # 失控 3（成本失控）、障碍 2（增长障碍）—— 全是商业通用词，一并剔除。
     ("battery", "续航能耗", ["续航", "电池", "电耗", "能耗", "掉电", "悬停", "里程", "充电", "虚标", "电量", "耗电",
                           "待机", "快充", "补能", "电芯"]),
     ("link", "连接与稳定性", ["图传", "断连", "断流", "断联", "o4", "o3", "链路", "丢帧", "5.8ghz", "传输", "掉线",
@@ -432,7 +436,21 @@ def post_meta(m: Mention) -> dict:
             "comment_count": int(getattr(m, "comment_count", 0) or 0),
             # V14 溯源：一处补键覆盖危机卡/Battlecard/VOC/KOL/副驾驶五个证据序列化器。
             # 判据与 routers._mention 同源（quality.is_demo_row），不各写一遍。
-            "is_demo": _is_demo(m)}
+            "is_demo": _is_demo(m),
+            # V24 真实性五键：与 routers._mention 同源、同口径。
+            # ad_ratio 缺列时给 None（**不是 0.0**）：None＝未记录，0.0＝一条推广都没有。
+            "authenticity": getattr(m, "authenticity", None) or "",
+            "ad_ratio": getattr(m, "ad_ratio", None),
+            # 只发前端真正会渲染的量：authTip 固定 slice(0,3) + excerpt(...,60)。
+            # 原文证据是 CJK（UTF-8 3 字节/字），整段发会让 /intelligence/kols
+            # 从 84.9 KB 涨到 117.9 KB，撞穿 120 KB 体积闸门（实测）。
+            # 完整证据在抽屉里回拉 /mentions/{id} 时原样取回，不丢信息。
+            # 截断必须留痕：这些是「原文逐字证据」，静默截到 60 字会看起来像完整引文。
+            # 57 + 「…」= 60，正好在前端 excerpt(...,60) 的上限内，省略号不会被再切掉。
+            "ad_evidence": [(str(x)[:57] + "…") if len(str(x)) > 60 else str(x)
+                            for x in (getattr(m, "ad_evidence", None) or [])[:3]],
+            "has_ad_component": bool(getattr(m, "has_ad_component", False)),
+            "authenticity_reason": str(getattr(m, "authenticity_reason", None) or "")[:120]}
 
 
 def _quote_full(m: Mention) -> dict:
@@ -456,9 +474,23 @@ def _ev4(m: Mention) -> dict:
 def _ev_top(m: Mention) -> dict:
     # author 是 KOL 卡片「代表作」的署名来源：缺了它前端永远回落成「@知乎用户」，
     # 名单里明明写着答主名，代表作却匿名，评委一眼看出是假数据。
+    meta = post_meta(m)
+    # KOL 端点一次发 kols(20) + 三张名单(各 20) = 80 行，每行都带代表作，
+    # 任何键都要付 80 次。原文逐字证据与判定理由是 CJK（3 字节/字），
+    # 实测这两键让 /intelligence/kols 从 84.9 KB 涨到 116 KB，撞穿 120 KB 体积闸门。
+    # 卡面徽标只需 authenticity + ad_ratio + has_ad_component；
+    # 完整证据与理由在点开抽屉回拉 /mentions/{id} 时原样取回，**不丢信息**。
+    for k in ("ad_evidence", "authenticity_reason"):
+        meta.pop(k, None)
+    # 真实用户且无推广标记 → authBadges 返回 []，三键在卡面上永远用不到。
+    # 实测这类占 74%（2190/2959），80 行里省下的都是死重量。
+    # 判据与前端 authBadges 完全一致，不是另猜一套。
+    if (meta.get("authenticity") in ("", "real_user", None)) and not meta.get("has_ad_component"):
+        for k in ("authenticity", "ad_ratio", "has_ad_component"):
+            meta.pop(k, None)
     return {"mention_id": m.id, "author": m.author or "", "content": m.content or "", "upvotes": int(m.upvotes or 0),
             "upvotes_text": _vt(m.upvotes),
-            "sentiment": m.sentiment, "risk_level": m.risk_level, "url": m.url or None, **post_meta(m)}
+            "sentiment": m.sentiment, "risk_level": m.risk_level, "url": m.url or None, **meta}
 
 
 def org_mentions(db: Session, org: Organization) -> list[Mention]:
@@ -1153,10 +1185,18 @@ def kols(db: Session, org: Organization, *, ms: Optional[list[Mention]] = None) 
     """KOL 档案库与三张可执行名单。ms 可由调用方一次取数传入，省略则自取，行为一致。"""
     ms = _analyzed(ms, db, org)
     by_author: dict[str, list[Mention]] = defaultdict(list)
+    unnamed = 0
     for m in ms:
         a = (m.author or "").strip()
         if a:
             by_author[a].append(m)
+        else:
+            unnamed += 1
+    # 缺失 ≠ 编造：question_answers 只返回 ContentToken/ContentType/Url/Summary，**没有作者**。
+    # 这些条目一律不入答主榜（绝不把它们并成一个「@未返回」的假答主，那等于说 150 篇出自同一人），
+    # 但必须如实披露被排除了多少条，否则空榜看起来像功能坏了。
+    unnamed_note = (f"本空间有 {unnamed} 条内容接口未返回作者（知乎 question_answers 只提供回答摘要与链接），"
+                    f"未纳入答主榜；不是没有答主，是拿不到署名。") if unnamed else ""
 
     auth_infl = {a: sum(influence_weight(m.upvotes) for m in g) for a, g in by_author.items()}
     threshold = _percentile(list(auth_infl.values()), 60)  # 前 40% = 60 分位，真实分位数
@@ -1166,6 +1206,16 @@ def kols(db: Session, org: Organization, *, ms: Optional[list[Mention]] = None) 
                    if sum((m.sentiment_score or 0.0) for m in g) / len(g) >= 0.3]
     pos_threshold = _percentile([auth_infl[a] for a in pos_authors], 60) if pos_authors else threshold
     susp_labels = ("suspected_troll", "sarcasm", "suspected_ad")
+    # 作者名与监测品牌/竞品名高度重合时，很可能是**品牌官方号**（如「影石Insta360」之于品牌「影石」）。
+    # 官方号发推广是本职，不是软广水军线索。但知乎接口并未把该号标为机构号
+    # （实测 is_org_account=False），所以这里**只做提示、不做认定、也不剔除数据**：
+    # 拿名字包含关系去断言「这是官方号」同样是猜测，会误伤「小米科技爱好者」这类粉丝号。
+    brand_tokens: set[str] = set()
+    for mo in db.execute(select(Monitor).where(Monitor.org_id == org.id)).scalars():
+        for nm in [mo.brand] + list(mo.competitors or []):
+            nm = str(nm or "").strip()
+            if len(nm) >= 2:
+                brand_tokens.add(nm)
 
     out = []
     for a, group in by_author.items():
@@ -1182,31 +1232,73 @@ def kols(db: Session, org: Organization, *, ms: Optional[list[Mention]] = None) 
         if susp_present and (negratio > 0 or susp_share >= 0.5):
             lst = "legal_watch"
             # 写明「模型标注」+ 命中样本量 n/posts，让读者一眼看出这是 1/66 还是 40/66。
+            # 占比一律印百分比：原样打印 round(x,3) 会在界面上出现「负面占比 0.076」，
+            # 读者得自己换算，且与同页其他百分比口径不一致。
             reason = (f"大模型标注疑似{'、'.join(_AUTH_CN[l] for l in susp_present)} "
-                      f"{sum(mix[l] for l in susp_present)}/{posts} 篇，负面占比 {negratio}；"
+                      f"{sum(mix[l] for l in susp_present)}/{posts} 篇，负面占比 {round(negratio * 100)}%。"
                       f"模型推断线索，非事实认定，须人工复核原文")
         elif avg <= -0.2 and in_top:
             lst = "pr_priority"
-            reason = f"平均情感 {avg}、影响力 {infl} 进入前 40%（分位阈值 {round(threshold, 1)}），负面占比 {negratio}，需重点公关沟通"
+            reason = f"平均情感 {avg}、影响力 {infl} 进入前 40%（分位阈值 {round(threshold, 1)}），负面占比 {round(negratio * 100)}%，需重点公关沟通"
         elif avg >= 0.3 and auth_infl[a] >= pos_threshold:
             lst = "seeding_candidates"
             reason = f"平均情感 {avg}、影响力 {infl} 在正面答主中进入前 40%（分位阈值 {round(pos_threshold, 1)}），潜力种草合作"
+            if ad_posts:
+                reason += f"；其中 {ad_posts}/{posts} 篇夹带推广成分（模型估比例，非事实认定，合作前请复核原文）"
         else:
             lst = "none"
             tail = "未进前 40%" if not in_top else "进入前 40% 但情感中性"
             reason = f"影响力 {infl} {tail}（平均情感 {avg}），暂不入名单"
 
+        flagged = sum(mix[l] for l in susp_present)
+        # 含推广成分（10%–50%）仍算真实用户，但**不能因此在 KOL 卡上完全隐身**：
+        # 实测种草名单里有一批答主名下每篇都夹带推广，卡面却是绿色「真实用户」+「真实性构成：真实用户 N」，
+        # 拿去谈种草合作会踩坑。这里只补维度，不改任何入列判据。
+        ad_posts = sum(1 for m in group if getattr(m, "has_ad_component", False))
+        ratios = [getattr(m, "ad_ratio", None) for m in group]
+        ratios = [r for r in ratios if isinstance(r, (int, float))]
+        ad_max = round(max(ratios), 3) if ratios else None
         out.append({
             "author": a, "posts": posts, "upvotes_total": _upvotes(group), "influence": infl, "avg_sentiment": avg,
             "negative_ratio": negratio, "authenticity": mix.most_common(1)[0][0], "authenticity_mix": dict(mix),
             "top_mention": _ev_top(_hi_up(group)), "list": lst, "reason": reason,
+            # 证据强度是**样本量事实**，不是新判据：1/1 篇与 5/66 篇的可信度天差地别，
+            # 前端据此打「单次标记 · 低置信」并据此排序，避免读者把 n=1 当成行为模式。
+            "flagged_posts": flagged, "flag_share": round(flagged / posts, 3) if posts else 0.0,
+            # 命中的品牌词（空串＝未命中）。前端据此提示「疑似品牌官方号，先确认身份」。
+            "brand_name_hit": next((t for t in sorted(brand_tokens, key=len, reverse=True) if t in a), ""),
+            "ad_component_posts": ad_posts, "ad_ratio_max": ad_max,
         })
+        # 空值不发键：80 行 × 空串/0 的键名本身就是几 KB。
+        # 前端对这些键一律 falsy 判据（k.brand_name_hit / Number(k.ad_component_posts) > 0），
+        # 缺键与空值渲染完全一致，省下的字节不损失任何信息。
+        row = out[-1]
+        for k in ("brand_name_hit", "ad_component_posts", "ad_ratio_max", "flagged_posts", "flag_share"):
+            if not row.get(k):
+                row.pop(k, None)
 
     out.sort(key=lambda k: -k["influence"])
     lists = {key: [k for k in out if k["list"] == key] for key in ("pr_priority", "seeding_candidates", "legal_watch")}
+    # 线索名单按**证据强度**排序，不按影响力：按影响力排会把差评XPIN / 爱范儿 / 42号车库
+    # 这类「几百篇里几篇像推广、平均情感还是正的」的机构媒体顶到「水军线索」第一位，
+    # 读者第一眼就会把这份名单读成对知名媒体的指控。人工复核要的是重复出现的线索优先。
+    lists["legal_watch"].sort(key=lambda k: (-k.get("flagged_posts", 0), -k.get("flag_share", 0.0), -k["influence"]))
     counts = {key: len(lists[key]) for key in lists}
+    lw = lists["legal_watch"]
+    once = sum(1 for k in lw if k.get("flagged_posts", 0) <= 1)
+    # 名单构成如实报出：绝大多数是单次标记（其中很多是只发过 1 篇的作者），
+    # 不写清楚的话「145 位线索」会被读成 145 个已坐实的水军。
+    brandhit = sum(1 for k in lw if k.get("brand_name_hit"))
+    lw_note = (f"本名单 {len(lw)} 位中，{once} 位仅被标记过 1 篇（含只发过 1 篇的作者，样本量 n=1，"
+               f"不足以判断行为模式），{len(lw) - once} 位有 2 篇及以上重复标记。"
+               f"已按重复标记篇数排序，重复出现的线索优先复核。") if lw else ""
+    if brandhit:
+        lw_note += (f"另有 {brandhit} 位作者名与监测品牌/竞品名重合，可能是品牌官方号——"
+                    f"官方号发布推广内容属正常自有宣传，不构成软广水军线索，请先人工确认账号身份。")
     return {"ok": True, "total_authors": len(out), "kols": out, "lists": lists, "counts": counts,
-            "list_labels": _LIST_LABELS, "list_disclaimer": _LIST_DISCLAIMER, **source_mix(ms)}
+            "list_labels": _LIST_LABELS, "list_disclaimer": _LIST_DISCLAIMER,
+            "authors_unreturned": unnamed, "authors_unreturned_note": unnamed_note,
+            "legal_watch_note": lw_note, "legal_watch_single_flag": once, **source_mix(ms)}
 
 
 def kol_markdown(db: Session, org: Organization, list_key: str, *,
@@ -1216,6 +1308,8 @@ def kol_markdown(db: Session, org: Organization, list_key: str, *,
     keys = ["pr_priority", "seeding_candidates", "legal_watch"] if list_key == "all" else [list_key]
     lines = [f"# KOL 行动名单 · {org.name}", "",
              f"> ⚠ {_LIST_DISCLAIMER}", ""]
+    if d.get("legal_watch_note") and list_key in ("all", "legal_watch"):
+        lines += [f"> ⚠ {d['legal_watch_note']}", ""]
     for key in keys:
         group = d["lists"].get(key, [])
         lines += [f"## {_LIST_LABELS.get(key, key)}（{len(group)} 位）", ""]
@@ -1225,11 +1319,13 @@ def kol_markdown(db: Session, org: Organization, list_key: str, *,
         for k in group:
             tm = k["top_mention"]
             url = tm.get("url")
-            src = f"[知乎原文]({url})" if url else "知乎原文（演示无外链）"
+            src = f"[知乎原文]({url})" if url else "知乎原文（接口未返回链接）"
             lines += [f"### @{k['author']}",
-                      f"- 发文 {k['posts']} · 累计赞同 {k['upvotes_total']} · 平均情感 {k['avg_sentiment']} · 影响力 {k['influence']}",
+                      f"- 发文 {k['posts']} · 累计赞同 {k['upvotes_total']} · 平均情感 {k['avg_sentiment']:.2f} · 影响力 {k['influence']}"
+                      + (f" · 含推广成分 {k['ad_component_posts']}/{k['posts']} 篇（模型估比例，非事实认定）"
+                         if k.get("ad_component_posts") else ""),
                       f"- 判定：{k['reason']}",
-                      f"- 代表原文（▲{tm.get('upvotes_text', tm['upvotes'])} · {tm['sentiment']} · {src} · mention_id {tm['mention_id']}）："]
+                      f"- 代表原文（▲{tm.get('upvotes_text', tm['upvotes'])} · {_SENTI_CN.get(tm['sentiment'], tm['sentiment'] or '未判定')} · {src} · mention_id {tm['mention_id']}）："]
             lines += _blockquote(tm["content"], prefix="  > ")
             lines.append("")
     return "\n".join(lines)

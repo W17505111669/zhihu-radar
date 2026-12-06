@@ -702,9 +702,32 @@ _COPILOT_SYS = """你是「舆情雷达」品牌情报副驾驶，服务对象�
 只输出 JSON：{"answer":"回答正文，可用 \\n 分段与 Markdown 列表/表格"}"""
 
 
+_AUTH_CN = {"real_user": "真实用户", "suspected_ad": "疑似软广",
+            "suspected_troll": "疑似水军", "sarcasm": "反串"}
+
+
+def _auth_tag(m: Mention) -> str:
+    """给模型看的真实性标注。从前只给 sentiment/risk_level，
+    模型根本不知道自己在引用一条疑似软广，措辞上无从回避。
+    明确写「模型推断非事实认定」，避免模型把判定当既定事实复述。
+    """
+    a = getattr(m, "authenticity", None) or ""
+    if not a:
+        return ""
+    parts = [_AUTH_CN.get(a, a)]
+    r = getattr(m, "ad_ratio", None)
+    if isinstance(r, (int, float)):
+        parts.append(f"模型估推广占比 {round(r * 100)}%")
+    elif getattr(m, "has_ad_component", False):
+        parts.append("含推广成分")
+    if a != "real_user" or getattr(m, "has_ad_component", False):
+        parts.append("模型推断非事实认定")
+    return " · " + " / ".join(parts)
+
+
 def _materials(hits: list[Mention]) -> str:
     return "\n\n".join(
-        f"[#M{m.id}] @{(m.author or '匿名用户')} ▲{_vt(m.upvotes)} ({m.sentiment}/{m.risk_level})\n"
+        f"[#M{m.id}] @{(m.author or '匿名用户')} ▲{_vt(m.upvotes)} ({m.sentiment}/{m.risk_level}){_auth_tag(m)}\n"
         f"{_clip(_strip(m.content or ''), 900)}"
         for m in hits
     )

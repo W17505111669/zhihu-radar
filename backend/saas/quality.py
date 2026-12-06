@@ -62,8 +62,14 @@ def is_org_account(item: dict) -> bool:
 
 # 离线虚构行的**唯一判据**：external_id 前缀。两个前缀的唯一产生点是
 # seed_corpus.py 的 `corpus-{space}-{idx}` 与 services.seed_demo 的 `demo-{monitor}-{i}`；
-# 真实行的 external_id 一律是接口返回的 ContentID/ContentToken（实测 2619/2619 全为数字串，零字母），
-# 待导入的三个采集池 ContentID 亦全为数字串 → 前缀不可能碰撞。
+# 真实行的 external_id 一律是接口返回的 ContentID/ContentToken，与上述两个前缀不可能碰撞。
+#
+# ⚠ 判据只能是「不以这两个前缀开头」，**绝不能写成 str.isdigit() 校验或清洗**。
+#   随包 real_corpus.json 实测（2959 条，2026-12-06 复算）：
+#     纯正整数串 1477 条 / **负整数字符串 1482 条（50.1%）** / 其它 0 条 / 演示前缀 0 条。
+#   负号来自站外内容哈希（如 -508373674409423609），是接口原样返回的真实 ContentID。
+#   `"-508…".isdigit()` 为 False —— 用 isdigit 当「真实性校验」会**当场砍掉一半真实语料**。
+#   （旧注释写的「2619/2619 全为数字串」是更早一批快照，且「数字串」这个措辞本身诱导 isdigit。）
 #
 # 为什么**不用**其它看似可用的判据（每条都有实测反例）：
 #   ① url 为空：今天同延，但不是构造保证 —— 落库直写 it.get("Url")，质量门槛从不校验 Url，

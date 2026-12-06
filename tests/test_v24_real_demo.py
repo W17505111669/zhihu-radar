@@ -1,0 +1,436 @@
+"""V24 · 演示入口换真实语料的回归闸门（2026-12-06）。
+
+换源不是「把 seed_corpus.json 换成 real_corpus.json」，而是 **source-aware 落库路径**：
+虚构档案与它的质检闸门完全不动，只有 seed_space / seed_hot_topics 改走 serve_* 系列。
+本文件钉死这次换源的每一条不变量 —— 每条都对应一个**如果漏掉就会当场对评委说假话**的缺陷：
+
+  ① 真实行落 corpus- 前缀 → 2959 条真实内容被盖「原创虚构」灰标（旧审计第 1/8 条）。
+  ② 真实行 url 落空 → 「查看知乎原文」整块消失（旧审计第 3 条）。
+  ③ published_at 用 now- 偏移合成 → 十年真实分布被压成 24 小时（旧审计第 44/64 条）。
+  ④ 登录页/notice 仍写「原创虚构」→ 对评委的假承诺。
+  ⑤ 真实 hot_list 不返回热度/极化度却写 0 → 「热度 0 / 完全共识」用缺失数据断言结论。
+  ⑥ question_answers 不返回作者/赞同/评论数却补 0 或编「@知乎用户」→ 凭空造署名与互动。
+  ⑦ event_key 全空却把「全部负面」说成单一事件集中发酵。
+  ⑧ 模板草稿简报在 demo=False 后失去来源标注 → 模板文案冒充 AI 结论。
+  ⑨ 虚构兜底分支被换源改坏 → 没带真实语料的部署打开是空白产品。
+
+源码断言一律先剥 docstring 与注释，否则用例会被自己的说明文字喂饱（本项目已踩过两次）。
+"""
+from __future__ import annotations
+
+import ast
+import datetime as dt
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _code(p: Path) -> str:
+    src = p.read_text(encoding="utf-8")
+    drop: set[int] = set()
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            b = getattr(node, "body", [])
+            if b and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) \
+                    and isinstance(b[0].value.value, str):
+                drop.update(range(b[0].lineno, b[0].end_lineno + 1))
+    return "\n".join(ln for i, ln in enumerate(src.splitlines(), 1)
+                     if i not in drop and not ln.lstrip().startswith("#"))
+
+
+def _demo(c, tag):
+    r = c.post(f"/api/v1/auth/demo-login?sandbox={tag}")
+    assert r.status_code == 200, r.text[:300]
+    d = r.json()
+    return {"Authorization": f"Bearer {d['token']}", "X-Org-Id": str(d["org_id"])}, d
+
+
+# ---------------- ①②③ 真实行的前缀 / 链接 / 时间 ----------------
+
+def test_demo_rows_are_real_not_corpus_prefixed(c):
+    """演示组织落库的行必须全部是真实行：零 is_demo、条条真实知乎链接。"""
+    H, d = _demo(c, "b240000000001")
+    m = c.get("/api/v1/mentions?limit=100", headers=H).json()
+    assert m["total"] > 0 and m["demo_total"] == 0, "演示入口仍在灌虚构行"
+    assert m["items"]
+    for x in m["items"]:
+        assert x["is_demo"] is False, f"真实内容被判成演示：{x['title'][:30]}"
+        assert str(x.get("url") or "").startswith(("https://www.zhihu.com/", "https://zhuanlan.zhihu.com/")), \
+            f"真实行丢了知乎原文链接：{x.get('url')}"
+
+
+def test_real_external_id_matches_shipped_corpus(c):
+    """落库 external_id 必须是随包语料里的接口 ContentID，不是 corpus-{空间}-{序号}。"""
+    from backend.saas import real_corpus as RC
+    from backend.saas.database import SessionLocal
+    from backend.saas.models import Mention
+    from sqlalchemy import select
+    H, d = _demo(c, "b240000000002")
+    c.get("/api/v1/mentions?limit=1", headers=H)
+    want = {str(e["external_id"]) for e in RC.doc()["spaces"]["dji"]["entries"]}
+    with SessionLocal() as s:
+        got = set(s.execute(select(Mention.external_id).where(Mention.org_id == d["org_id"])).scalars())
+    assert got and got <= want, f"落库 external_id 不在随包真实语料里：{sorted(got - want)[:3]}"
+    assert not any(x.startswith(("corpus-", "demo-")) for x in got)
+
+
+def test_published_at_is_real_history_not_load_time(c):
+    """发布时间必须是真实历史分布，绝不能被 now- 偏移合成成「最近几天」。"""
+    H, _ = _demo(c, "b240000000003")
+    items = c.get("/api/v1/mentions?limit=100", headers=H).json()["items"]
+    pubs = [dt.datetime.fromisoformat(x["published_at"]) for x in items if x.get("published_at")]
+    assert len(pubs) >= 90, "真实语料 published_at 覆盖率应接近 100%"
+    assert (max(pubs) - min(pubs)).days > 30, "发布时间被压成同一窗口，疑似 now- 偏移合成"
+    created = {x["created_at"][:10] for x in items}
+    assert len(created) == 1, "created_at 应是本次装载时刻（同一天）"
+    assert len({p.date() for p in pubs}) > 10, "published_at 与 created_at 必须是两套语义"
+
+
+# ---------------- ④ 来源声明与登录页文案 ----------------
+
+def test_notice_follows_actual_source(c):
+    """全真实时 notice 必须是真实采集声明，绝不能还挂「原创虚构」。"""
+    H, d = _demo(c, "b240000000004")
+    assert "原创虚构" not in (d.get("notice") or ""), "登录返回仍宣称虚构"
+    assert "真实" in (d.get("notice") or "")
+    m = c.get("/api/v1/mentions?limit=1", headers=H).json()
+    assert "原创虚构" not in (m.get("notice") or "")
+    ov = c.get("/api/v1/orgs/overview", headers=H).json()
+    assert "原创虚构" not in (ov.get("notice") or ""), "跨空间总榜仍按「是沙盒空间」猜来源"
+    h = c.get("/api/v1/hot-topics?limit=5", headers=H).json()
+    assert h["seeded_demo"] is False and "原创虚构" not in (h.get("notice") or "")
+
+
+def test_landing_copy_promises_only_what_ships():
+    """登录页不得再写死「2790 条原创虚构」；必须如实披露三处接口边界。"""
+    js = (ROOT / "webapp/app.js").read_text(encoding="utf-8")
+    assert "2790 条原创虚构" not in js and "原创虚构内容、条目 url 一律留空" not in js
+    for kw in ("未返回热度", "摘要", "模板草稿"):
+        assert kw in js, f"登录页缺少边界披露：{kw}"
+
+
+# ---------------- ⑤⑥ 缺失 ≠ 0，且不编造署名 ----------------
+
+def test_real_hot_topics_missing_fields_are_null(c):
+    """真实 hot_list 不返回热度/极化度 → 必须是 null，不是 0。"""
+    H, _ = _demo(c, "b240000000005")
+    h = c.get("/api/v1/hot-topics?limit=100", headers=H).json()
+    assert h["total"] >= 30
+    for t in h["items"]:
+        assert t["is_demo"] is False and t["url"], "热榜话题必须真实且带链接"
+        assert t["heat"] is None, f"热度未返回却投影 {t['heat']}（缺失冒充 0）"
+        assert t["polarization"] is None, f"极化度未返回却投影 {t['polarization']}"
+
+
+def test_real_opinions_do_not_invent_author_or_interactions(c):
+    """question_answers 只给摘要+链接：作者/赞同/评论数一律 null，绝不补 0 或编署名。"""
+    H, _ = _demo(c, "b240000000006")
+    h = c.get("/api/v1/hot-topics?limit=5", headers=H).json()
+    ops = [o for t in h["items"] for o in t["opinions"]]
+    assert ops, "真实热榜必须带真实回答作为观点"
+    for o in ops:
+        assert o.get("external_id") and not str(o["external_id"]).startswith(("corpus-", "demo-"))
+        assert o["is_demo"] is False and "zhihu.com" in (o.get("url") or "")
+        assert o.get("is_summary") is True, "接口给的是摘要，必须标明不是全文"
+        assert o.get("author") is None, "接口未返回作者，绝不编署名"
+        assert o.get("upvotes") is None and o.get("comment_count") is None, "缺失互动数绝不补 0"
+
+
+def test_no_fabricated_zhihu_user_fallback():
+    """前端不得用「@知乎用户」兜底缺失作者 —— 那是给真实内容安一个假马甲。
+
+    这里不能用 _code()：它走 ast.parse，只吃 Python。JS 按整行 // 注释过滤即可。
+    """
+    for p in sorted((ROOT / "webapp").glob("*.js")):
+        for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if ln.lstrip().startswith("//"):
+                continue
+            assert '|| "知乎用户"' not in ln, f"{p.name}:{i} 仍用「@知乎用户」兜底缺失作者"
+
+
+def test_unnamed_authors_are_disclosed_not_faked(c):
+    """热榜广场答主榜诚实为空，但必须披露被排除条数与原因。"""
+    H, d = _demo(c, "b240000000007")
+    hp = next(o for o in d["orgs"] if o["name"].startswith("热榜"))
+    H2 = {"Authorization": H["Authorization"], "X-Org-Id": str(hp["id"])}
+    c.get("/api/v1/mentions?limit=1", headers=H2)          # 触发懒加载
+    k = c.get("/api/v1/intelligence/kols", headers=H2).json()
+    assert k["total_authors"] == 0, "接口未返回作者，不得凭空聚合出一个答主"
+    assert k["authors_unreturned"] > 0 and "未返回作者" in k["authors_unreturned_note"]
+    js = (ROOT / "webapp/intel.js").read_text(encoding="utf-8")
+    assert "authors_unreturned_note" in js, "前端必须渲染该披露，且与后端同源"
+
+
+# ---------------- ⑦⑧ 事件聚类与简报来源 ----------------
+
+def test_spike_alert_does_not_fake_event_clustering(c):
+    """真实语料 event_key 全空：爆发告警不得把「全部负面」谎报成单一事件集中发酵。"""
+    from backend.saas.database import SessionLocal
+    from backend.saas.models import Alert
+    from sqlalchemy import select
+    H, d = _demo(c, "b240000000008")
+    with SessionLocal() as s:
+        msgs = list(s.execute(select(Alert.message).where(Alert.org_id == d["org_id"],
+                                                        Alert.kind == "spike")).scalars())
+    assert msgs, "首屏空间应有爆发告警"
+    for m in msgs:
+        assert "事件" not in m or "未做事件聚类" in m, f"无事件标识却宣称事件聚类：{m}"
+        assert "未做事件聚类" in m, "必须显式说明未聚类"
+        assert "None" not in m, f"缺失赞同被字面印成 None：{m}"
+
+
+def test_report_period_matches_actual_snapshot_span(c):
+    """报告周期不得拿装载月份冒充「这一个月的舆情」。
+
+    品牌空间是十年历史快照 → 周期必须是 published_at 的真实跨度；
+    热榜广场的 question_answers 不返回发布时间 → 必须写「发布时间未返回」，不是当月。
+    """
+    H, d = _demo(c, "b240000000014")
+    reps = c.get("/api/v1/reports", headers=H).json()["items"]
+    assert "~" in reps[0]["period"] and "历史快照" in reps[0]["period"], reps[0]["period"]
+    hp = next(o for o in d["orgs"] if o["name"].startswith("热榜"))
+    H2 = {"Authorization": H["Authorization"], "X-Org-Id": str(hp["id"])}
+    c.get("/api/v1/mentions?limit=1", headers=H2)
+    r2 = c.get("/api/v1/reports", headers=H2).json()["items"]
+    assert r2[0]["period"] == "发布时间未返回", r2[0]["period"]
+    # 热榜广场的来源声明必须是 hot_list + question_answers，不能套品牌的 zhihu_search 声明
+    assert "question_answers" in (r2[0]["summary"].get("notice") or "")
+    assert "zhihu_search" not in (r2[0]["summary"].get("notice") or "")
+
+
+def test_template_brief_keeps_source_label(c):
+    """简报正文是模板草稿：demo=False 之后仍必须显式标注，不能冒充大模型输出。"""
+    H, _ = _demo(c, "b240000000009")
+    reps = c.get("/api/v1/reports", headers=H).json()["items"]
+    assert reps
+    sm = reps[0]["summary"]
+    assert sm["demo"] is False and sm["brief_source"] == "template"
+    assert sm["brief"]["source"] == "template"
+    assert "真实" in (sm.get("notice") or "") and "原创虚构" not in (sm.get("notice") or "")
+
+
+# ---------------- ⑨ 虚构档案与兜底分支必须仍然自洽 ----------------
+
+def test_fiction_archive_gates_untouched():
+    """虚构档案的构造保证必须仍然成立 —— 质检闸门不许为了换源被放宽。"""
+    from backend.saas import seed_corpus as S
+    es = S.all_entries()
+    assert len(es) == 2790
+    assert all(not e.get("url") for e in es), "虚构条目 url 必须一律留空"
+    assert all(not e.get("external_id") for e in es), "虚构条目不得带接口 external_id"
+    S.assert_quality()
+    S.assert_depth()
+
+
+def test_fiction_fallback_branch_still_seeds(c, monkeypatch):
+    """真实语料缺失时逐空间回退虚构档案：这条兜底分支随包仍在，必须可用且标注正确。"""
+    from backend.saas import real_corpus as RC
+    from backend.saas import seed_corpus as S
+    monkeypatch.setattr(RC, "available", lambda: False)
+    monkeypatch.setattr(S, "load_real_hot", lambda: {})
+    assert S.real_serving() is False
+    assert "原创虚构" in S.corpus_notice()
+    H, d = _demo(c, "b240000000010")
+    m = c.get("/api/v1/mentions?limit=20", headers=H).json()
+    assert m["total"] > 0 and m["demo_total"] == m["total"], "兜底分支必须全虚构且全部标注"
+    assert all(x["is_demo"] is True and not x.get("url") for x in m["items"])
+    assert "原创虚构" in (m.get("notice") or "")
+
+
+def test_serve_and_space_entries_are_separate_paths():
+    """落库路径与质检路径必须是两套函数，否则真实语料会去撞虚构语料的构造保证。"""
+    src = _code(ROOT / "backend/saas/seed_corpus.py")
+    assert "def serve_entries(" in src and "def serve_hot_topics(" in src
+    assert "entries = serve_entries(space[" in src, "seed_space 必须走 serve_entries"
+    # 质检函数仍读虚构档案
+    assert "def quality_report()" in src and "space_entries(s[\"key\"])" in src
+
+
+# ---------------- 迁移：缺失必须能存 NULL ----------------
+
+def test_missing_value_columns_are_nullable():
+    """接口未返回的字段必须能存 NULL；从前 NOT NULL default 0 逼着写 0。"""
+    from backend.saas.models import HotTopic, Mention
+    for col in (HotTopic.__table__.c.heat, HotTopic.__table__.c.polarization,
+                Mention.__table__.c.comment_count, Mention.__table__.c.collections):
+        assert col.nullable is True, f"{col} 仍为 NOT NULL，缺失只能被迫写 0"
+
+
+def test_relax_not_null_migration_is_idempotent_and_lossless(tmp_path):
+    """旧库去 NOT NULL 重建：保数据、保外键、保索引、可重跑，且不留临时表。"""
+    import os
+    from sqlalchemy import create_engine, MetaData
+    from sqlalchemy.orm import Session
+    from backend.saas import models as M
+    from backend.saas.database import Base, _relax_not_null
+    db = tmp_path / "old.db"
+    old = create_engine("sqlite:///" + db.as_posix())
+    md = MetaData()
+    for t in Base.metadata.tables.values():
+        t.to_metadata(md)
+    for tn, cn in (("hot_topics", "heat"), ("hot_topics", "polarization"),
+                   ("mentions", "comment_count"), ("mentions", "collections")):
+        md.tables[tn].c[cn].nullable = False
+    md.create_all(old)
+    with Session(old) as s:
+        o = M.Organization(name="o", slug="o", plan="pro"); s.add(o); s.flush()
+        mon = M.Monitor(org_id=o.id, name="m", brand="b"); s.add(mon); s.flush()
+        s.add(M.HotTopic(org_id=o.id, title="旧虚构话题", category="财经", heat=26500000,
+                         polarization=0.86, summary="s", is_demo=True))
+        m1 = M.Mention(org_id=o.id, monitor_id=mon.id, external_id="corpus-dji-0", title="t",
+                       content="正文", comment_count=3705, collections=12)
+        s.add(m1); s.flush()
+        s.add(M.Alert(org_id=o.id, mention_id=m1.id, kind="risk", severity="high", message="m"))
+        s.commit()
+    old.dispose()
+
+    # _relax_not_null 走模块级 engine，这里直接对临时库跑同一套 SQL 逻辑
+    import backend.saas.database as D
+    saved = D.engine
+    try:
+        D.engine = create_engine("sqlite:///" + db.as_posix())
+        _relax_not_null(("hot_topics", ("heat", "polarization")),
+                        ("mentions", ("comment_count", "collections")))
+        _relax_not_null(("hot_topics", ("heat", "polarization")),
+                        ("mentions", ("comment_count", "collections")))   # 幂等
+        with D.engine.connect() as conn:
+            for tn, cols in (("hot_topics", ("heat", "polarization")),
+                             ("mentions", ("comment_count", "collections"))):
+                info = {r[1]: r[3] for r in conn.exec_driver_sql(f"PRAGMA table_info({tn})")}
+                assert all(info[c] == 0 for c in cols), f"{tn} 去 NOT NULL 失败"
+            assert conn.exec_driver_sql("SELECT heat FROM hot_topics WHERE id=1").scalar() == 26500000
+            assert conn.exec_driver_sql("SELECT comment_count FROM mentions WHERE id=1").scalar() == 3705
+            assert conn.exec_driver_sql("SELECT collections FROM mentions WHERE id=1").scalar() == 12
+            assert not list(conn.exec_driver_sql("PRAGMA foreign_key_check")), "重建后外键悬空"
+            fk = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE name='alerts'").scalar()
+            assert "REFERENCES mentions" in fk and "relaxed" not in fk, "外键被改写到临时表"
+            assert not [r[0] for r in conn.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE name LIKE '%relaxed%'")], "留下临时表"
+            idx = [r[0] for r in conn.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='hot_topics'")]
+            assert "ix_hot_topics_org_id" in idx, "重建后索引丢失"
+    finally:
+        D.engine.dispose()
+        D.engine = saved
+
+
+# ---------------- 体积与投影分层 ----------------
+
+def test_lean_projection_drops_bulk_keeps_provenance(c):
+    """lean 列表投影砍重复 title 与证据数组，但真实链接与判定依据一条不少。"""
+    H, _ = _demo(c, "b240000000011")
+    r = c.get("/api/v1/hot-topics?limit=20", headers=H)
+    assert len(r.content) < 98304, f"热榜默认页 {len(r.content)} B 撞穿 96 KB 闸门"
+    t = r.json()["items"][0]
+    o = t["opinions"][0]
+    assert "title" not in o and "ad_evidence" not in o, "lean 投影仍带重复标题/证据数组"
+    assert o.get("url") and o.get("external_id"), "lean 投影丢了溯源键"
+    one = c.get(f"/api/v1/hot-topics/{t['id']}", headers=H).json()
+    assert "title" in one["opinions"][0], "详情必须全量透传"
+
+
+def test_kols_payload_within_budget(c):
+    H, d = _demo(c, "b240000000012")
+    r = c.get("/api/v1/intelligence/kols", headers=H)
+    assert len(r.content) < 98304, f"KOL 默认响应 {len(r.content)} B 撞穿 96 KB 闸门"
+    tm = r.json()["kols"][0]["top_mention"]
+    assert len(tm.get("ad_evidence") or []) <= 3, "卡面证据应只保留 authTip 实际消费的量"
+
+
+def test_voc_dimension_keywords_stay_industry_specific(c):
+    """茶饮空间的 VOC 不得出现无人机专有维度 —— 通用商业词必须从关键词表剔除。"""
+    from backend.saas.intelligence import _DIMENSIONS
+    kw = next(v for k, _n, v in _DIMENSIONS if k == "obstacle")
+    for generic in ("视觉", "感知", "误判", "失控", "障碍", "坠", "安全", "事故"):
+        assert generic not in kw, f"避障维度仍含跨行业通用词 {generic}"
+    H, d = _demo(c, "b240000000013")
+    ch = next(o for o in d["orgs"] if o["name"].startswith("霸王"))
+    H2 = {"Authorization": H["Authorization"], "X-Org-Id": str(ch["id"])}
+    c.get("/api/v1/mentions?limit=1", headers=H2)
+    v = c.get("/api/v1/intelligence/voc", headers=H2).json()
+    dims = {x["dimension"] for x in v["defects"]}
+    assert not (dims & {"避障安全", "影像画质", "抽卡与概率", "智驾能力"}), f"茶饮 VOC 混入跨行业维度：{dims}"
+
+# ---------------- ⑩ 来源声明必须指名**真实用的那个接口** ----------------
+# 品牌长文走 zhihu_search；热榜话题走 hot_list、观点走 question_answers。
+# 换源时容易只改数据不改声明：热榜页照抄 real_corpus.NOTICE，于是页面白纸黑字写着
+# 「全部条目来自 zhihu_search 官方接口」——那是对评委作错误的来源声明（2026-12-06 实拍）。
+
+def _hot_org(H, d):
+    # 沙盒组织名 = 空间 short + 后缀，不是 SPACES 里的 name（_demo_payload.rank 按 short 前缀排序）
+    o = next(o for o in d["orgs"] if o["name"].startswith("热榜广场"))
+    return {"Authorization": H["Authorization"], "X-Org-Id": str(o["id"])}
+
+
+def test_hot_topics_notice_names_hot_list_not_zhihu_search(c):
+    H, d = _demo(c, "b240000000014")
+    HH = _hot_org(H, d)
+    n = c.get("/api/v1/hot-topics?limit=5", headers=HH).json()["notice"]
+    assert "hot_list" in n and "question_answers" in n, f"热榜声明没点名真实接口：{n}"
+    assert "zhihu_search" not in n, f"热榜页挂了品牌语料的接口名：{n}"
+    assert "原创虚构" not in n and "摘要" in n
+
+
+def test_hot_refresh_notice_names_hot_list_not_zhihu_search(c):
+    H, d = _demo(c, "b240000000015")
+    HH = _hot_org(H, d)
+    c.get("/api/v1/hot-topics?limit=1", headers=HH)
+    r = c.post("/api/v1/hot-topics/refresh", headers=HH)
+    assert r.status_code == 200, r.text[:300]
+    j = r.json()
+    assert j["demo"] is False and j["count"] > 0
+    assert "hot_list" in j["notice"] and "zhihu_search" not in j["notice"], j["notice"]
+
+
+def test_mentions_notice_is_source_specific_per_space(c):
+    """品牌空间的提及声明只说 zhihu_search，热榜空间只说 hot_list/question_answers。"""
+    H, d = _demo(c, "b240000000016")
+    brand = next(o for o in d["orgs"] if o["name"].startswith("大疆"))
+    HB = {"Authorization": H["Authorization"], "X-Org-Id": str(brand["id"])}
+    nb = c.get("/api/v1/mentions?limit=1", headers=HB).json()["notice"]
+    assert "zhihu_search" in nb and "question_answers" not in nb, nb
+    nh = c.get("/api/v1/mentions?limit=1", headers=_hot_org(H, d)).json()["notice"]
+    assert "question_answers" in nh and "zhihu_search" not in nh, nh
+
+
+def test_notice_helpers_never_cross_interface_names(monkeypatch):
+    """兜底路径也不许串接口名：没随包 real_hot.json 时热榜声明退到 HOT_REAL_NOTICE，
+    而不是退到 real_corpus.NOTICE（那正是漏打包时最容易说错的一句）。"""
+    from backend.saas import seed_corpus as S
+    monkeypatch.setattr(S, "load_real_hot", lambda: {})
+    assert "zhihu_search" not in S.hot_real_notice()
+    assert "hot_list" in S.hot_real_notice()
+    assert "zhihu_search" not in S.serve_hot_notice(0, 1)
+    assert "zhihu_search" not in S.mentions_notice(0, 0, 5)
+    # 混合库：虚构 + 真实两条都要说，且各自只点自己的接口
+    mixed = S.mentions_notice(3, 4, 5)
+    assert "原创虚构" in mixed and "zhihu_search" in mixed and "question_answers" in mixed
+    both = S.serve_hot_notice(1, 1)
+    assert "原创虚构" in both and "hot_list" in both and "zhihu_search" not in both
+
+
+def test_mentions_notice_follows_the_source_filter(c):
+    """混合组织下，声明必须描述**本次响应里真有什么**，不是组织里有什么。
+
+    ?demo=true 只剩虚构行时再印「全部条目来自 zhihu_search 官方接口」就是说假话；
+    ?demo=false 只剩真实行时再印「原创虚构」同理。不传筛选才两条都说。
+    """
+    from sqlalchemy import select
+    from backend.saas import services
+    from backend.saas.database import SessionLocal
+    from backend.saas.models import Monitor
+    H, _ = _demo(c, "b240000000017")
+    db = SessionLocal()
+    try:
+        mon = db.execute(select(Monitor).where(Monitor.org_id == int(H["X-Org-Id"]))).scalars().first()
+        assert mon is not None and services.seed_demo(db, mon) > 0
+    finally:
+        db.close()
+    both = c.get("/api/v1/mentions?limit=1", headers=H).json()["notice"]
+    assert "原创虚构" in both and "zhihu_search" in both, both
+    only_f = c.get("/api/v1/mentions?limit=1&demo=true", headers=H).json()["notice"]
+    assert "原创虚构" in only_f and "zhihu_search" not in only_f, only_f
+    only_r = c.get("/api/v1/mentions?limit=1&demo=false", headers=H).json()["notice"]
+    assert "zhihu_search" in only_r and "原创虚构" not in only_r, only_r

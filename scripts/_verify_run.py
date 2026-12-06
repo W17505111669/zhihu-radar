@@ -17,7 +17,9 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-db = pathlib.Path(tempfile.gettempdir()) / "radar_verify_side.db"
+# 库名跟端口走：多个会话各起一个核验实例时不会共用同一个库互相灌数/删数。
+_port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8010
+db = pathlib.Path(tempfile.gettempdir()) / f"radar_verify_side_{_port}.db"
 os.environ["DATABASE_URL"] = "sqlite:///" + db.as_posix()
 os.environ["LLM_API_KEY"] = ""
 os.environ["ZHIHU_ACCESS_SECRET"] = ""

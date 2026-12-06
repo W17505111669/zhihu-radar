@@ -26,13 +26,26 @@ def test_landing_primary_button_is_real_and_boundary_visible():
 
     用源码断言而不是浏览器：这条是**结构契约**（谁在 C 位、有没有边界文案），
     视觉实测另做，两者不能互相替代。
+
+    V24 换源后 demo-login 也灌真实语料，登录页文案随之改为「两个入口都是真实历史快照，
+    差别只在产品能力完整度」+ 三处如实披露。所以这里守的是**新**诚实性文案：
+    既不许再宣称演示入口是虚构（那是过期假话），也不许把三处边界藏起来。
     """
+    from backend.saas import seed_corpus as SC
     t = (ROOT / "webapp/app.js").read_text(encoding="utf-8")
     assert 'const realBtn = E("button", "btn block judge-btn"' in t, "真实入口必须占 C 位 judge-btn"
     assert 'const demoBtn = E("button", "btn sec block"' in t, "演示入口必须降为次级"
     i = t.index("demoWrap.append(realBtn")
     assert t[i:i + 120].index("realBtn") < t[i:i + 120].index("demoBtn"), "真实按钮必须排在演示按钮之前"
-    assert "原创虚构" in t and "url 一律留空" in t, "边界说明必须点明虚构与留空"
+    assert "原创虚构" not in t and "url 一律留空" not in t, "换源后登录页不得再宣称演示入口是虚构语料"
+    assert "都是知乎官方开放接口采集的真实历史快照" in t, "必须点明两个入口都是真实采集"
+    assert "真实知乎语料" in t, "演示按钮文案必须写明装的是真实语料"
+    assert "不含预置告警/简报" in t, "必须说清两个入口的差别只在产品能力完整度"
+    # 三处边界逐条锁死；榜单条数从随包语料现读，不写死某次快照
+    n_hot = len(SC.serve_hot_topics())
+    assert f"热榜是 {n_hot} 条真实官方榜单，接口未返回热度与极化度" in t, "边界①：热榜条数与缺失字段"
+    assert "热榜观点是接口提供的回答摘要（非全文），未返回作者与赞同数" in t, "边界②：观点是摘要非全文"
+    assert "预置简报正文是模板草稿、不是大模型输出" in t, "边界③：简报是模板草稿非大模型输出"
     assert "radar_real_sandbox_v2" in t, "语料重建后必须换沙盒 key，否则老浏览器复用旧组织看不到新语料"
 
 
@@ -53,11 +66,26 @@ def test_real_org_hot_topics_never_injected_with_demo(c):
 
 
 def test_demo_org_hot_topics_still_seeded(c):
-    """反向保险：演示组织的演示话题注入**不能**被上面那条守卫误伤。"""
+    """反向保险：演示组织的热榜注入**不能**被上面那条守卫误伤。
+
+    换源后灌进去的是随包**真实 hot_list**，所以判据从「全是演示话题」反转为
+    「条条真实知乎链接、零 is_demo」；热度/极化度必须是 null 而不是 0
+    （接口没返回 ≠ 真的为零），观点必须自报是摘要且作者/赞同缺失。
+    条数一律从随包语料现读，不写死某次快照。
+    """
+    from backend.saas import seed_corpus as SC
     H, _ = _login(c, "demo", "a1600002")
     d = c.get("/api/v1/hot-topics?limit=5", headers=H).json()
-    assert d["total"] > 0
-    assert all(x.get("is_demo") is True for x in d["items"])
+    assert d["total"] == len(SC.serve_hot_topics())
+    assert d["items"]
+    for x in d["items"]:
+        assert x["is_demo"] is False, x["title"]
+        assert x["url"] and "zhihu.com" in x["url"], x["title"]
+        assert x["heat"] is None and x["polarization"] is None, x["title"]
+    ops = [o for x in d["items"] for o in (x.get("opinions") or [])]
+    assert ops
+    assert all(o["is_demo"] is False and o["is_summary"] is True for o in ops)
+    assert all(o["author"] is None and o["upvotes"] is None for o in ops), "接口未返回的作者/赞同绝不补 0"
 
 
 def test_real_login_db_stats_are_db_derived(c):
@@ -133,10 +161,13 @@ def test_crisis_sparkline_uses_published_dates_not_load_date(c):
         tl = e.get("timeline") or []
         if len(tl) > 1:
             multi += 1
-        # 趋势线日期必须落在事件头声明的起爆/最新区间内
-        if tl and e.get("start") and e.get("last"):
-            assert tl[0]["date"] >= e["start"], (e.get("key"), tl[0]["date"], e["start"])
-            assert tl[-1]["date"] <= e["last"], (e.get("key"), tl[-1]["date"], e["last"])
+        # 趋势线日期必须落在事件头声明的起爆/最新区间内。
+        # 键名是 start_date / last_date（intelligence.crisis_events）——从前写成 start / last，
+        # 条件恒假，这段断言一次都没执行过（用例被自己的 if 喂饱，本项目第三次踩这个坑）。
+        assert e.get("start_date") and e.get("last_date"), f"事件头缺起止日期：{sorted(e)}"
+        if tl:
+            assert tl[0]["date"] >= e["start_date"], (e.get("key"), tl[0]["date"], e["start_date"])
+            assert tl[-1]["date"] <= e["last_date"], (e.get("key"), tl[-1]["date"], e["last_date"])
     assert multi > 0, "真实事件跨多年发布，趋势线不该全部塌成单日"
 
 

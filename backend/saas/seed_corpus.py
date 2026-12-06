@@ -51,6 +51,12 @@ CORPUS_PATH = Path(__file__).with_name("seed_corpus.json")
 DEMO_NOTICE = ("离线演示智库 · 原创虚构内容，非真实知乎抓取；条目 url 一律留空。"
                "真实数据请配置 ZHIHU_ACCESS_SECRET 走官方开放接口。")
 
+# 实拉 hot_list（未随包 real_hot.json）时的热榜来源声明兜底。
+# 与 real_corpus.NOTICE 严格区分：那是 zhihu_search 品牌长文的声明，接口名不能混用。
+HOT_REAL_NOTICE = ("真实热榜：话题来自知乎开放平台 hot_list 官方接口，观点来自 question_answers 官方接口，"
+                   "链接均为真实知乎地址。接口未返回热度、极化度，也未返回回答作者、赞同数、评论数 —— "
+                   "这些字段一律留空并标注「未返回」，不代表 0。观点正文是接口提供的摘要（非全文）。")
+
 # 9 大产业实战空间（顺序即前端下拉顺序，默认第一个）
 SPACES = [
     {"key": "dji", "name": "大疆创新 · 消费无人机与影像", "short": "大疆创新", "icon": "🚁",
@@ -105,6 +111,165 @@ def hot_topics() -> list[dict]:
 
 def all_entries() -> list[dict]:
     return [e for s in SPACES for e in space_entries(s["key"])]
+
+
+# ---------------- V24 演示入口改吐真实语料（source-aware 落库路径） ----------------
+# 设计要点：**虚构档案与它的质检闸门完全不动**。
+# load_corpus / space_entries / all_entries / quality_report / assert_quality / assert_depth
+# 继续读取并校验 seed_corpus.json —— 「url 必空 / corpus- 前缀 / tier 字数区间 / evt_ 前缀 /
+# author_meta / question」这些是**虚构语料的构造保证**，对虚构档案永远成立。
+# 换源的只有**落库路径**：seed_space / seed_hot_topics 改走下面的 serve_* 系列。
+# 两者刻意分开，否则真实语料会去撞虚构语料的构造保证，闸门只能靠放宽来「修」——那是自欺。
+REAL_HOT_PATH = Path(__file__).with_name("real_hot.json")
+
+
+@lru_cache(maxsize=1)
+def load_real_hot() -> dict:
+    """随包真实热榜（hot_list 话题 + question_answers 真实回答）。缺失/损坏 → 空 dict，回退虚构。"""
+    if not REAL_HOT_PATH.exists():
+        return {}
+    try:
+        return json.loads(REAL_HOT_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        _log.warning("随包真实热榜 %s 读取失败，本次回退虚构话题", REAL_HOT_PATH.name)
+        return {}
+
+
+def real_serving() -> bool:
+    """落库路径当前是否吐真实语料（任一空间有真实条目即为真）。"""
+    from . import real_corpus as RC          # 局部 import：real_corpus 反向依赖本模块的 SPACE_BY_KEY
+    return RC.available() or bool(load_real_hot().get("topics"))
+
+
+def serve_entries(key: str) -> list[dict]:
+    """**落库**用的条目：真实语料优先，该空间没有真实条目才回退虚构档案。
+
+    回退是**逐空间**的，且虚构行继续走 corpus- 前缀 + url 留空 —— 两类前缀绝不混用。
+    来源声明一律按**实际落库行数**算（见 serve_notice），不按入口猜。
+    """
+    from . import real_corpus as RC
+    if key == "hot_plaza":
+        real = [o for t in load_real_hot().get("topics", []) for o in (t.get("opinions") or [])]
+    elif RC.available():
+        real = list(RC.doc().get("spaces", {}).get(key, {}).get("entries", []))
+    else:
+        real = []
+    return real or space_entries(key)
+
+
+def serve_hot_topics() -> list[dict]:
+    """落库用的热榜话题：真实 hot_list 优先，缺失才回退虚构 100 条。"""
+    ts = load_real_hot().get("topics") or []
+    return list(ts) if ts else hot_topics()
+
+
+def serve_notice(demo_n: int) -> str:
+    """**仅品牌空间**（zhihu_search 全文）的来源声明。
+
+    ⚠ 不要拿它当通用声明：热榜走 hot_list + question_answers，套这句会印出错误的接口名。
+    热榜用 serve_hot_notice()，跨空间的提及明细用 mentions_notice()，
+    单空间用 space_notice()，随包整体用 corpus_notice()。
+    """
+    from . import real_corpus as RC
+    return DEMO_NOTICE if demo_n else RC.NOTICE
+
+
+def hot_real_notice() -> str:
+    """热榜的真实来源声明。
+
+    热榜话题走 hot_list、观点走 question_answers，**都不是 zhihu_search**。
+    随包快照自带 notice 就用它；实拉刷新（库里有真实话题但没随包文件）退到本常量，
+    绝不退到 real_corpus.NOTICE —— 那会把品牌语料的接口名印到热榜页上。
+    """
+    return load_real_hot().get("notice") or HOT_REAL_NOTICE
+
+
+def _join_notices(parts: list[str]) -> str:
+    seen, out = set(), []
+    for p in parts:
+        if p and p not in seen:
+            seen.add(p); out.append(p)
+    return " ".join(out)
+
+
+def serve_hot_notice(demo_n: int, real_n: int = 0) -> str:
+    """GET/POST /hot-topics 专用声明。混合库（既有虚构又有真实）两条都要说。"""
+    parts = []
+    if demo_n:
+        parts.append(DEMO_NOTICE)
+    if real_n or not demo_n:
+        parts.append(hot_real_notice())
+    return _join_notices(parts)
+
+
+def mentions_notice(demo_n: int, brand_real_n: int, hot_real_n: int) -> str:
+    """GET /mentions 跨空间，来源必须按**库里实际有什么**聚合。
+
+    提及明细同时含品牌长文（zhihu_search 全文）与热榜观点（question_answers 摘要）。
+    只吐 real_corpus.NOTICE 等于对热榜那 150 条作错误的接口来源声明。
+    """
+    from . import real_corpus as RC
+    parts = []
+    if demo_n:
+        parts.append(DEMO_NOTICE)
+    if brand_real_n:
+        parts.append(RC.NOTICE)
+    if hot_real_n:
+        parts.append(hot_real_notice())
+    return _join_notices(parts)
+
+
+def space_notice(key: str, demo_n: int) -> str:
+    """按**该空间实际来源**给声明。
+
+    品牌空间来自 zhihu_search（全文）；热榜广场的话题来自 hot_list、观点来自 question_answers
+    且正文只是摘要。一律套 real_corpus.NOTICE 会给热榜广场挂错误的接口来源声明。
+    """
+    from . import real_corpus as RC
+    if demo_n:
+        return DEMO_NOTICE
+    if key == "hot_plaza":
+        return hot_real_notice()
+    return RC.NOTICE
+
+
+def corpus_notice() -> str:
+    """随包语料的来源声明：按**各空间实际来源**聚合，不用单一全局布尔。
+
+    回退是逐空间的（real_corpus.json 在、real_hot.json 不在时热榜仍走虚构），
+    全局 OR 会在这种情况下宣称「全部真实」——那正是漏打包时最需要对评委说清楚的一句。
+    """
+    from . import real_corpus as RC
+    parts = []
+    keys = [s["key"] for s in SPACES]
+    if any(serve_is_demo(k) for k in keys):
+        parts.append(DEMO_NOTICE)
+    if any(not serve_is_demo(k) for k in keys if k != "hot_plaza"):
+        parts.append(RC.NOTICE)
+    if not serve_is_demo("hot_plaza"):
+        parts.append(hot_real_notice())
+    return _join_notices(parts)
+
+
+def serve_is_demo(key: str) -> bool:
+    """该空间落库的行是否虚构。真实条目恒带接口 external_id，虚构条目恒不带 —— 与 _mention 分支同源。
+
+    存在的理由：跨空间总榜原来写 `any_demo = any_demo or space is not None`，
+    把「是沙盒空间」直接当成「内容是虚构」。换源后那是假话：9 个沙盒组织装的全是真实语料。
+    """
+    es = serve_entries(key)
+    return bool(es) and all(not e.get("external_id") for e in es)
+
+
+def _real_published(e: dict):
+    """真实发布时间：直接读语料值，**绝不用 now- 偏移合成**（那会把十年真实分布压成 24 小时）。"""
+    v = e.get("published_at")
+    if not v:
+        return None
+    try:
+        return dt.datetime.fromisoformat(v)
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------- V11 分层与段落（缺省推断口径，assert_depth 与本节同源） ----------------
@@ -264,7 +429,51 @@ def assert_depth(min_head_chars: int = TIER_HEAD_CHARS, min_head_paragraphs: int
 
 
 # ---------------- 落库 ----------------
+def _real_mention(org_id: int, monitor_id: int, space: dict, e: dict, eid: str, now) -> Mention:
+    """真实支：external_id 是接口 ContentID / ContentToken，url 是真实知乎地址。
+
+    字段口径与 real_corpus.seed_real 严格一致 —— 同一份语料两个入口落库结果必须逐字段相同，
+    否则「真实语料入口」与「演示入口」会给出两套数字。接口未返回的字段一律 None，绝不补 0。
+    """
+    return Mention(
+        org_id=org_id, monitor_id=monitor_id, external_id=eid,
+        title=(e.get("title") or "")[:400], content=e.get("content") or "",
+        author=e.get("author"), upvotes=e.get("upvotes"),
+        url=e.get("url") or None,                      # 真实知乎链接，绝不伪造
+        published_at=_real_published(e), created_at=now,
+        sentiment=e.get("sentiment", "neutral"),
+        sentiment_score=float(e.get("sentiment_score") or 0),
+        risk_level=e.get("risk_level", "low"), risk_reason=e.get("risk_reason") or "",
+        topics=e.get("topics") or [], is_competitor=bool(e.get("is_competitor")),
+        matched_brand=e.get("matched_brand") or space["brand"],
+        authenticity=e.get("authenticity", "real_user"),
+        event_key=(e.get("event_key") or "")[:64], analyzed=bool(e.get("analyzed", True)),
+        comments=e.get("comments") or [], comment_count=e.get("comment_count"),
+        content_type=e.get("content_type"), authority_level=e.get("authority_level"),
+        author_badge_text=e.get("author_badge_text"), ranking_score=e.get("ranking_score"),
+        is_org_account=bool(e.get("is_org_account")), is_summary=bool(e.get("is_summary")),
+        quality_pass=bool(e.get("quality_pass")),
+        content_chars=e.get("content_chars") or len(e.get("content") or ""),
+        # V20 真实性判定依据：比例 + 原文逐字证据必须落库，否则评委无法自己复核。
+        # 旧条目没有这些字段时留 NULL/空，**绝不补 0 冒充「已按新口径判过」**。
+        ad_ratio=e.get("ad_ratio"), ad_evidence=e.get("ad_evidence") or [],
+        has_ad_component=bool(e.get("has_ad_component")),
+        authenticity_reason=e.get("authenticity_reason") or None,
+    )
+
+
 def _mention(org_id: int, monitor_id: int, space: dict, e: dict, idx: int, now) -> Mention:
+    """条目 → Mention。**两支严格分开，前缀不可混用**：
+
+    - 带 external_id（接口 ContentID / ContentToken）→ 真实支，见 _real_mention；
+    - 不带 → 虚构支，corpus-{空间}-{序号} + url 留空 + day_offset 合成时间（口径逐字保留）。
+
+    quality.is_demo_row 只看前缀，所以真实行绝不能落 corpus-/demo- 前缀，
+    否则 2959 条真实内容会被盖「原创虚构」灰标、真实原文链接整块消失。
+    """
+    eid = str(e.get("external_id") or "")
+    if eid:
+        return _real_mention(org_id, monitor_id, space, e, eid, now)
     off = int(e.get("day_offset", 0))
     ts = now - dt.timedelta(days=off, minutes=(idx * 37) % 1440)
     return Mention(
@@ -309,24 +518,52 @@ def seed_space(db: Session, org: Organization, space: dict, now=None) -> dict:
     mon = Monitor(org_id=org.id, name=space["monitor"], brand=space["brand"],
                   keywords=space["keywords"], competitors=space["competitors"])
     db.add(mon); db.flush()
-    entries = space_entries(space["key"])
+    entries = serve_entries(space["key"])
     ms = [_mention(org.id, mon.id, space, e, i, now) for i, e in enumerate(entries)]
     db.add_all(ms); db.flush()
+    # 来源按**实际落库行**判，不按入口猜：逐空间回退时同一组织可能混有两类行。
+    from . import quality as Q
+    demo_n = sum(1 for m in ms if Q.is_demo_row(m))
+    real_n = len(ms) - demo_n
+    src = "演示" if demo_n else "真实语料"
     alerts = [Alert(org_id=org.id, mention_id=m.id, kind="risk", severity=m.risk_level,
                     message=f"[{m.risk_level}] {space['brand']}: {m.risk_reason or m.title[:60]}")
               for m in ms if m.risk_level in ("high", "critical") and not m.is_competitor]
     db.add_all(alerts)
     top = sorted([m for m in ms if m.sentiment == "negative"], key=lambda m: -(m.upvotes or 0))
     if top:
-        ev = top[0].event_key or "集中负面"
-        cnt = sum(1 for m in top if m.event_key == top[0].event_key)
-        db.add(Alert(org_id=org.id, mention_id=top[0].id, kind="spike", severity="high",
-                     message=f"[声量爆发·演示] {space['brand']}：{ev} 事件 {cnt} 条高赞负面集中发酵，"
-                             f"最高赞同 {top[0].upvotes}"))
-    brief = corpus_report_brief(ms, space)
-    rep = Report(org_id=org.id, monitor_id=mon.id, title=f"{space['name']} · 舆情决策简报（演示）",
-                 period=now.strftime("%Y-%m"),
-                 summary={**corpus_summary(ms, mon.id), "demo": True, "notice": DEMO_NOTICE, "brief": brief})
+        up_txt = top[0].upvotes if top[0].upvotes is not None else "未返回"
+        ek = top[0].event_key
+        if ek:
+            cnt = sum(1 for m in top if m.event_key == ek)
+            msg = (f"[声量爆发·{src}] {space['brand']}：{ek} 事件 {cnt} 条高赞负面集中发酵，"
+                   f"最高赞同 {up_txt}")
+        else:
+            # 真实语料 event_key 全空（接口不提供事件标识）：**绝不能把「全部负面」说成一个事件**。
+            # 旧口径 ev = event_key or "集中负面" 会把 N 条无关负面谎报成单一事件集中发酵。
+            msg = (f"[声量爆发·{src}] {space['brand']}：{len(top)} 条负面中最高赞同 {up_txt}"
+                   f"（接口未提供事件标识，本条未做事件聚类）")
+        db.add(Alert(org_id=org.id, mention_id=top[0].id, kind="spike", severity="high", message=msg))
+    brief = corpus_report_brief(ms, space, src=("演示智库" if demo_n else "真实语料"), demo=bool(demo_n))
+    notice = space_notice(space["key"], demo_n)
+    brief["notice"] = notice
+    # 报告周期：真实语料是十年历史快照，写 now 的「2026-12」会被读成「这一个月 375 条」。
+    # 用入库行 published_at 的实际跨度；虚构分支本就是 now-day_offset 合成的近月数据，保持原口径。
+    pubs = [m.published_at for m in ms if m.published_at]
+    if demo_n:
+        period = now.strftime("%Y-%m")
+    elif not pubs:
+        # question_answers 不返回发布时间：绝不能拿装载月份冒充「这一个月的舆情」。
+        period = "发布时间未返回"
+    else:
+        lo, hi = min(pubs), max(pubs)
+        period = (lo.strftime("%Y-%m") if lo.strftime("%Y-%m") == hi.strftime("%Y-%m")
+                  else f"{lo.strftime('%Y-%m')} ~ {hi.strftime('%Y-%m')} · 历史快照")
+    rep = Report(org_id=org.id, monitor_id=mon.id, title=f"{space['name']} · 舆情决策简报（{src}）",
+                 period=period,
+                 summary={**corpus_summary(ms, mon.id), "demo": bool(demo_n),
+                          "demo_count": demo_n, "real_count": real_n,
+                          "notice": notice, "brief_source": "template", "brief": brief})
     db.add(rep)
     return {"monitor_id": mon.id, "mentions": len(ms), "alerts": len(alerts), "report_id": rep.id}
 
@@ -362,19 +599,34 @@ def corpus_summary(ms: list, monitor_id: int) -> dict:
 
 
 def seed_hot_topics(db: Session, org: Organization, topics: list[dict] = None) -> int:
-    topics = topics if topics is not None else hot_topics()
-    rows = [HotTopic(org_id=org.id, title=t["title"][:400], category=t.get("category", ""),
-                     heat=int(t.get("heat", 0)), polarization=float(t.get("polarization", 0)),
-                     summary=t.get("summary", ""), url=None,        # 演示话题绝不伪造链接
-                     related_brands=t.get("related_brands", []), opinions=t.get("opinions", []),
-                     is_demo=True)
-            for t in topics]
+    """话题落库。**按有无真实链接分流**：虚构话题 url 恒空（严禁伪造 zhihu 链接），真实话题带官方地址。
+
+    真实 hot_list **不返回**热度/极化度/分类/关联品牌（实测 field_inventory 只有
+    Title/Url/ThumbnailUrl/Summary）—— 一律落 NULL/空，前端印「未返回」，**绝不补 0**。
+    从前真实路径写 heat=0 / polarization=0.0，界面显示「热度 0 / 极化 0%」，
+    等于把「接口没说」冒充成「真的为零」，已随本次换源一并修掉。
+    """
+    topics = topics if topics is not None else serve_hot_topics()
+    rows = []
+    for t in topics:
+        url = (t.get("url") or "").strip() or None
+        rows.append(HotTopic(
+            org_id=org.id, title=t["title"][:400], category=t.get("category") or "",
+            heat=(int(t["heat"]) if t.get("heat") is not None else None),
+            polarization=(float(t["polarization"]) if t.get("polarization") is not None else None),
+            summary=t.get("summary", ""), url=url,
+            related_brands=t.get("related_brands") or [], opinions=t.get("opinions") or [],
+            is_demo=url is None))
     db.add_all(rows)
     return len(rows)
 
 
-def corpus_report_brief(ms: list, space: dict) -> dict:
-    """从真实入库统计推导的演示简报：根因逐字取自智库原文 → 原文接地率 100%，不调用大模型。"""
+def corpus_report_brief(ms: list, space: dict, *, src: str = "演示智库", demo: bool = True) -> dict:
+    """从真实入库统计推导的**模板草稿**简报：根因逐字取自智库原文 → 原文接地率 100%，不调用大模型。
+
+    src / demo 必须由调用方按**实际落库来源**传入：写死「[演示智库]」会让全真实语料的简报
+    标题写「真实语料」、正文首句却写「[演示智库]」，同一张卡自相矛盾，还会进 HTML 战报与导出。
+    """
     from .services import influence_weight
     n = len(ms)
     negs = [m for m in ms if m.sentiment == "negative"]
@@ -400,8 +652,9 @@ def corpus_report_brief(ms: list, space: dict) -> dict:
              f"确认问题集中在 {ev_txt}。本周内公布复现条件与修复时间表，并开放专项售后通道；"
              f"进展将在官方账号逐条同步，不做无凭据承诺，也不把产品缺陷归因于用户操作。")
     return {
-        "demo": True,
-        "overview": (f"[演示智库] {space['name']}：共 {n} 条知乎讨论，声量负面占比 {plain}%，"
+        "demo": demo,
+        "source": "template",       # 正文是模板草稿，不是大模型输出；三个渲染点必须据此标注
+        "overview": (f"[{src}] {space['name']}：共 {n} 条知乎讨论，声量负面占比 {plain}%，"
                      f"影响力加权负面占比 {weighted}%"
                      f"（{'加权高于声量，高赞大 V 主导的隐性危机' if weighted > plain else '声量与加权基本一致'}）。"
                      f"负面主要集中在 {ev_txt}。"),

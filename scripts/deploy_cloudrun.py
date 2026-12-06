@@ -93,6 +93,17 @@ def main():
         if r.returncode != 0:
             raise SystemExit("暂存目录构建失败，已中止：" + redact((r.stderr or "")[-400:], secrets))
 
+    # 上传前对**最终目录**再验一次干净：--skip-build 时目录可能是上次预览留下的，
+    # 本地 _serve_staging 会 import 它并写下 __pycache__/*.pyc；
+    # CLI 的 codeToZip 只忽略 logs/.git/node_modules，会把 .pyc 一并上传。
+    stage = ROOT / "deploy_staging"
+    dirty = [p.relative_to(stage).as_posix() for p in stage.rglob("*")
+             if p.is_file() and ("__pycache__" in p.parts or p.suffix in (".pyc", ".pyo", ".db")
+                                 or p.name == ".env")]
+    if dirty:
+        raise SystemExit("暂存目录不干净，拒绝发布（先重跑 scripts/build_deploy_staging.py）：\n  "
+                         + "\n  ".join(dirty[:20]))
+
     # **不传 --env-params**：官方 --help 明确「omit to keep them」，传了就是全量覆盖。
     cmd = ["cloudrun", "deploy", "-e", a.env, "-s", a.service,
            "--source", "deploy_staging", "--port", "8000",

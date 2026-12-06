@@ -13,10 +13,10 @@
 | 服务名 / 版本 | `radar` / **`radar-004`**（容器型，Dockerfile 云端构建；`cloudrun record list` 独立核对版本号 +1、流量 100%） |
 | 规格 | **0.5 核 / 1 GiB**（默认建出来是 1 核 2 GiB，已用 `scripts/set_cloudrun_spec.py` 降档） |
 | 实例数 | MinNum **0**（缩容到零）／ MaxNum **1**（SQLite 临时盘，多实例会分裂成多份库） |
-| 注入环境变量 | `ENV=production`、`PORT=8000`、强随机 `JWT_SECRET`、`FORWARDED_ALLOW_IPS=*`；LLM/知乎密钥**故意留空** |
+| 注入环境变量 | `ENV=production`、`PORT=8000`、强随机 `JWT_SECRET`、`FORWARDED_ALLOW_IPS=*`；**LLM/知乎密钥现已注入主办方真实密钥**（03:55 首版曾故意留空，后已改）。2026-12-06 实测：`hot-topics` 返回 `zhihu_configured=true`，`copilot/ask` 200/14.4s、`opportunity-radar` 200/44.0s 且无 `demo` 降级标志 —— 评委无需自备任何 Key。**漂移核对请以「已注入」为准，按旧版「故意留空」核对会误判并清除线上密钥。** 改环境变量走 `scripts/set_cloudrun_env.py`（增量），**勿用 `deploy --env-params`（全量覆盖，会清空未列出的变量）** |
 | 随包真实语料 | **2959 条**（8 空间，7 个满 375、chagee 334；≥1000 字 2800；真实链接 2959/2959） |
 | 测试账号 | `judge+cafe0001@brandradar.demo` / `Radar2026Judge`（**登录时惰性预置** + 豁免沙盒清理；启动路径不建账号） |
-| 验收 | `scripts/verify_public.py` → **16 项：13 PASS / 0 FAIL / 3 显式 SKIP**，证据 `docs/证据/公网验收实测.json` |
+| 验收 | `scripts/verify_public.py` → **16 项：14 PASS / 0 FAIL / 2 显式 SKIP**，证据 `docs/证据/公网验收实测.json`（逐条复算：PASS 14、SKIP 2；两条 SKIP 是「跨出口 IP 限流分桶」与「375px 零水平溢出」，后者另由浏览器实测覆盖）。**本行原写 13/0/3，与它自己引用的证据文件矛盾，已按证据更正。** |
 | 平台侧流量证据 | `docs/证据/公网网关流量证据.json`（CLS 网关访问日志，**不是自测构造**）：5 小时窗口（12-06 00:49:56 → 05:49:56）**521 次真实到达请求**，**200×491 / 400×23 / 503×7**；网关侧耗时 **均 478.9 ms / 最大 30155 ms**。**7 次 503 全部是缩容到零后的冷启动首访**（`/api/health`×5、`/`×1、`real-login`×1），最大耗时 30155 ms 就是网关 30 s 超时；**剔除这 7 次冷启动后其余 514 次零 5xx、零 429**。23 次 400 全是**有意拒绝**：AI 无密钥降级（机会雷达 10 / 红蓝对抗 9）+ V17 真实空间虚构注入守卫（热榜雷达 2 / 监控运行 2）。其中 **20 次来自真实 Edge 浏览器**（人工打开页面走完整前端）。**无任何保活机器流量**——保活走平台定时扩缩容，不产生请求。复算脚本 `scripts/fetch_gateway_evidence.py`（需环境登录态）。 |
 
 **服务默认域名直接可用，不需要 `tcb routes add`。** 实测首页/静态资源/API 全 200，
@@ -58,6 +58,11 @@ tcb env list --json
 tcb cloudrun deploy -e <EnvId> -s radar --source deploy_staging --port 8000 --min-num 0 --max-num 1 --open-access-types PUBLIC --force --wait --env-params "{\"ENV\":\"production\",\"PORT\":\"8000\",\"JWT_SECRET\":\"<强随机>\",\"FORWARDED_ALLOW_IPS\":\"*\"}"
 ```
 
+> ⚠️ **这是首次部署的裸模板，不要拿它做重部署。** `--env-params` 是**全量覆盖**：
+> 上面只列了 4 个变量，照抄重部署会把线上已注入的 `LLM_API_KEY` / `ZHIHU_ACCESS_SECRET` **一并清空**，
+> 评委的 AI 与在线采集当场失效。重部署请走 `scripts/deploy_cloudrun.py`（读回现网 EnvParams 再透传），
+> 单独改变量走 `scripts/set_cloudrun_env.py`（增量）。
+>
 > 2026-12-06 实跑修正：`--yes` **不是** `cloudrun deploy` 的合法参数（`--help` 里没有），跳过确认用 `--force`。
 > `--open-access-types PUBLIC` 必须显式给，否则默认访问类型不含公网。
 > **服务已存在时**还会弹交互式灰度询问，`--force` 不管它；非 TTY 下会静默吞掉整次部署（见坑 6）。

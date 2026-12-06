@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
+
+_log = logging.getLogger(__name__)
 
 _URL = settings.DATABASE_URL
 _IS_SQLITE = _URL.startswith("sqlite")
@@ -121,3 +125,69 @@ def init_db():
             ocols = [r[1] for r in conn.exec_driver_sql("PRAGMA table_info(organizations)")]
             if ocols and "webhook_url" not in ocols:
                 conn.exec_driver_sql("ALTER TABLE organizations ADD COLUMN webhook_url VARCHAR(500)")
+        _relax_not_null(("hot_topics", ("heat", "polarization")),
+                        ("mentions", ("comment_count", "collections")))
+
+
+def _relax_not_null(*specs: tuple[str, tuple[str, ...]]) -> None:
+    """把已有库的若干列从 NOT NULL 改成可空 —— 「接口未返回」必须能存 NULL，不能被迫写 0。
+
+    SQLite 没有 ALTER COLUMN，只能整表重建。这里刻意**不用「先 RENAME 旧表」的写法**：
+    SQLite ≥3.25 的 RENAME TO 会连带改写**其它表**里指向它的外键子句，
+    先 RENAME mentions 会把 alerts.mention_id 指到 mentions__old，重建完就成了悬空外键。
+    改成「建新表 → 拷数据 → DROP 旧表 → 把新表 RENAME 回来」：被 RENAME 的永远是新表，
+    没有任何外键指向它，所以不存在改写问题；其它表的外键按名字仍指向重建后的同名表。
+
+    只在 PRAGMA 确实报 notnull=1 时才动手（幂等，新库直接跳过）。
+    外键校验必须在**事务外**关掉，否则 DROP 旧表会被入向外键挡住；
+    重建期间任何异常都向上抛，绝不把库留在半重建状态。
+    """
+    from sqlalchemy import MetaData
+
+    from . import models
+    todo = []
+    with engine.connect() as conn:
+        for table, cols in specs:
+            info = list(conn.exec_driver_sql(f"PRAGMA table_info({table})"))
+            if info and any(r[1] in cols and r[3] for r in info):
+                todo.append((table, [r[1] for r in info]))
+    if not todo:
+        return
+    # PRAGMA foreign_keys 在事务内是 no-op，必须走 AUTOCOMMIT 连接。
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        # exec_driver_sql 会 autobegin 一个 SQLAlchemy Transaction，即使 isolation=AUTOCOMMIT。
+        # 不先结束它，下面 conn.begin() 直接 InvalidRequestError。
+        conn.commit()
+        try:
+            for table, names in todo:
+                orig = models.Base.metadata.tables[table]
+                tmp = f"{table}__relaxed"
+                # 全部表都按**原名**拷进临时 MetaData 供外键解析（只拷目标表会 NoReferencedTableError；
+                # 把目标表改名后拷，alerts.mention_id 又找不到 mentions）。所以原名一份 + 目标表另起一份。
+                tmp_md = MetaData()
+                for t in models.Base.metadata.tables.values():
+                    t.to_metadata(tmp_md)
+                new = orig.to_metadata(tmp_md, name=tmp)
+                new.indexes.clear()          # 索引名与旧表冲突，先建裸表，换回来之后再建索引
+                # 只拷两边都有的列：旧库缺列时交给 init_db 的 ALTER 补，不在这里硬塞 NULL
+                # 撞新表的 NOT NULL。逐表一个显式事务：失败整表回滚，绝不留下半重建状态。
+                collist = ", ".join(f'"{n}"' for n in names if n in new.c)
+                try:
+                    with conn.begin():
+                        conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{tmp}"')
+                        new.create(bind=conn)
+                        conn.exec_driver_sql(f'INSERT INTO "{tmp}" ({collist}) SELECT {collist} FROM "{table}"')
+                        conn.exec_driver_sql(f'DROP TABLE "{table}"')
+                        conn.exec_driver_sql(f'ALTER TABLE "{tmp}" RENAME TO "{table}"')
+                        for ix in orig.indexes:
+                            ix.create(bind=conn)
+                except SQLAlchemyError:
+                    # 不静默：留 ERROR 日志。启动不因此崩，但该列仍是 NOT NULL，
+                    # 写 NULL 会在落库时响亮失败 —— 绝不悄悄回落成 0 冒充真实值。
+                    _log.exception("去 NOT NULL 重建失败：%s（该表保持原样，未改动）", table)
+                    conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{tmp}"')
+                    conn.commit()
+        finally:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            conn.commit()

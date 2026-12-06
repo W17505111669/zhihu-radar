@@ -375,9 +375,13 @@ def _s1(rep: Report, intel: dict, n: Any) -> str:
         else:
             overview = "本报告周期内暂无已分析提及数据，以下各章如实留空。"
     demo_tag = '<span class="tag">演示简报</span>' if brief.get("demo") else ""
+    # 与 demo 正交：换真实语料后 demo=False，但正文仍是**模板草稿**（写死的公关话术），
+    # 不标注就与真大模型简报完全同形，等于把模板文案冒充 AI 分析结论。
+    tpl_tag = ('<span class="tag">模板草稿 · 非大模型生成</span>'
+               if brief.get("source") == "template" else "")
     gr = brief.get("grounding_rate")
     gr_chip = f'<span class="tag ok">根因引用接地率 {_pct(gr)}</span>' if gr is not None else ""
-    body = [cards, f'<h3 class="sub">核心舆情综述{demo_tag}{gr_chip}</h3><p class="lead">{_esc(overview)}</p>']
+    body = [cards, f'<h3 class="sub">核心舆情综述{demo_tag}{tpl_tag}{gr_chip}</h3><p class="lead">{_esc(overview)}</p>']
     rcs = [rc for rc in _as_list(brief.get("root_causes")) if isinstance(rc, dict) and rc.get("quote")][:3]
     if rcs:
         body.append('<h3 class="sub">负面根因（逐字原文佐证）</h3>')
@@ -595,9 +599,13 @@ def _kol_table(items: list) -> str:
             _num(_pick(k, "posts", "count", "n", "mentions")),
             _num(_pick(k, "upvotes", "upvotes_total", "total_upvotes")),
             ("num", _senti_fmt(_pick(k, "avg_sentiment", "sentiment", "sentiment_avg", "avg_senti"))),
+            # 含推广成分维度必须进高管战报：名下每篇都夹带推广的答主，
+            # 卡面/表里只有「真实用户」会让读者拿去直接谈种草合作。
+            _esc((str(k["ad_component_posts"]) + "/" + str(k.get("posts") or "?") + " 篇")
+                 if k.get("ad_component_posts") else "—"),
             _esc(_pick(k, "reason", "why", "verdict", "judge", "reasoning", "note", default="—")),
         ])
-    return _table(["答主", "发文", "累计赞同", "平均情感", "判定理由"], rows) if rows else _empty("该名单本期为空。")
+    return _table(["答主", "发文", "累计赞同", "平均情感", "含推广成分", "判定理由"], rows) if rows else _empty("该名单本期为空。")
 
 
 def _s5(intel: dict, n: Any) -> str:
@@ -606,6 +614,10 @@ def _s5(intel: dict, n: Any) -> str:
     # 免责声明与名单同源（intelligence._LIST_DISCLAIMER），函数内导入避免模块环。
     from .intelligence import _LIST_DISCLAIMER
     warn = '<div class="in-note">⚠ ' + _esc(str(kd.get("list_disclaimer") or _LIST_DISCLAIMER)) + '</div>'
+    # 名单构成（多数为单次标记 n=1）与免责声明同样必须进简报，
+    # 否则「145 位线索」在简报里会被读成 145 个已坐实的水军。
+    if kd.get("legal_watch_note"):
+        warn += '<div class="in-note">⚠ ' + _esc(str(kd["legal_watch_note"])) + '</div>'
     body = []
     if lists and any(_as_list(v) for v in lists.values()):
         for key in sorted(lists.keys(), key=lambda k: (_kol_order(k), str(k))):

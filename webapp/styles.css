@@ -480,4 +480,9 @@ mark.added{background:rgba(18,163,122,.16);color:#0e8a66;padding:1px 2px;border-
   .rp-more{gap:8px}
   .rp-toggle{min-width:104px}
   .rp-toggle-w{min-width:128px}
+  /* 「原文 ↗」是真实语料最核心的入口动作，桌面 12px 字号在手机上只有 40×16px，
+     远低于 Apple HIG 44pt / Material 48dp，实测几乎点不中。
+     负 margin 抵消撑高，桌面观感不变；只放大命中区，不放大字号。 */
+  a.link{display:inline-flex;align-items:center;min-height:36px;padding:6px 8px;margin:-6px -4px}
+  .mention-foot{gap:10px}
 }

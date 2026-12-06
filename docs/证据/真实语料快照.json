@@ -1,7 +1,7 @@
 {
-  "snapshot_at_local": "2026-12-06T15:28:53+08:00",
+  "snapshot_at_local": "2026-12-06T16:31:26+08:00",
   "corpus_generated_at": "2026-12-05T19:47:09.796498+00:00",
-  "analysis_model": "qwen-max",
+  "analysis_model": "qwen4-max",
   "quality_gate": {
     "min_chars": 500,
     "need_interaction": true,

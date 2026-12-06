@@ -131,13 +131,17 @@ def test_no_element_passed_as_E_textcontent():
 def test_ui_marks_model_judged_columns():
     js = (ROOT / "webapp/pages.js").read_text(encoding="utf-8")
     assert "const MODEL_TIP" in js and "非知乎官方标记" in js
-    assert "const sentiBadge = s => modelBadge(" in js
-    assert "const riskBadge = r => modelBadge(" in js
-    # 真实性徽标三处渲染点全部走 modelBadge，不再用裸 badge
+    # V23：第二参传条目本身。离线演示语料的标签是语料作者写定的，没经过大模型，
+    # 不传条目就只能落到聚合口径，演示条目会被误标成「大模型自动判定」。
+    assert "const sentiBadge = (s, m) => modelBadge(" in js
+    assert "const riskBadge = (r, m) => modelBadge(" in js
+    assert "DEMO_TAG_TIP" in js and "AGG_TIP" in js
+    # 真实性徽标三处渲染点全部走 authBadges，不再用裸 badge
     assert 'badge("r-medium", authLabel[' not in js
     assert 'badge("r-medium", { suspected_ad' not in js
-    # 提及列表页常驻声明
-    assert "情感、风险、真实性三列为大模型自动判定" in js
+    # 提及列表页常驻声明：对真实与演示两种来源都成立，不以偏概全
+    assert "情感、风险、真实性三列非知乎官方标记" in js
+    assert "真实采集条目由大模型判定，离线演示条目为语料预设标签" in js
 
 
 # ---------------- ④ KOL 名单不得指控真实具名作者 ----------------

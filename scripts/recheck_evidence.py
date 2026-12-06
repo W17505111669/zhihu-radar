@@ -173,6 +173,36 @@ def main():
           "（槽位少于竞品数时必然丢，如实标注）")
     print(f"  全部查询词数 ≤{Q.MAX_TERMS}（多词型号整体算 1 词）")
     assert not honest.get(6) and not honest.get(16) and not honest.get(3)
+
+    print("\n⑨ 随包真实热榜（V24 换源：离线演示入口也吐真实数据）")
+    rh_path = ROOT / "backend" / "saas" / "real_hot.json"
+    if not rh_path.exists():
+        print("  ⚠ 未随包 real_hot.json —— 热榜会静默回退虚构档案，检查打包白名单")
+    else:
+        rh = json.loads(rh_path.read_text(encoding="utf-8"))
+        ts = rh.get("topics") or []
+        ops = [o for t in ts for o in (t.get("opinions") or [])]
+        n_turl = sum(1 for t in ts if "zhihu.com" in (t.get("url") or ""))
+        n_ourl = sum(1 for o in ops if "zhihu.com" in (o.get("url") or ""))
+        print(f"  话题 {len(ts)} 条（真实链接 {n_turl}/{len(ts)}）｜观点 {len(ops)} 条（真实链接 {n_ourl}/{len(ops)}）")
+        print(f"  判定模型 {rh.get('analysis_model')}｜已判定 {rh.get('opinions_total')}｜"
+              f"丢弃未判定 {rh.get('opinions_dropped_unanalyzed')}")
+        # 缺失 ≠ 0：接口没给的字段必须是 None，绝不能是 0
+        bad = [t["title"][:20] for t in ts if t.get("heat") is not None or t.get("polarization") is not None]
+        bad_o = [o["external_id"] for o in ops
+                 if o.get("author") is not None or o.get("upvotes") is not None or o.get("comment_count") is not None]
+        print(f"  热度/极化度补了值的反例 {len(bad)} 条；观点作者/赞同/评论数补了值的反例 {len(bad_o)} 条（均应为 0）")
+        print(f"  观点全部标 is_summary（接口只给摘要）: {all(o.get('is_summary') for o in ops)}")
+        assert not bad and not bad_o, (bad[:3], bad_o[:3])
+        assert n_turl == len(ts) and n_ourl == len(ops), "热榜真实链接必须 100%"
+        # 证据必须逐字来自观点正文
+        nv = [o["external_id"] for o in ops
+              for e in (o.get("ad_evidence") or []) if e and e not in (o.get("content") or "")]
+        print(f"  推广证据非原文逐字子串的反例 {len(nv)} 条（应为 0）")
+        assert not nv, nv[:3]
+        rc = json.loads((ROOT / "backend" / "saas" / "real_corpus.json").read_text(encoding="utf-8"))
+        n_brand = sum(len(v.get("entries") or []) for v in (rc.get("spaces") or {}).values())
+        print(f"  九空间落库合计 {n_brand + len(ops)} 条 = 品牌 {n_brand} + 热榜观点 {len(ops)}")
     print("=" * 72)
     print("✓ 全部数字由随包证据现算，未调用任何接口")
 

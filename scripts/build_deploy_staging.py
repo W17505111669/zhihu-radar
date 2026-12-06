@@ -31,6 +31,9 @@ FILES = [
     "backend/__init__.py", "backend/llm.py", "backend/zhihu_api.py",
     "backend/requirements.txt",
     "backend/saas/seed_corpus.json", "backend/saas/real_corpus.json",
+    # 随包真实热榜（hot_list 话题 + question_answers 真实回答）。漏了它线上 load_real_hot()
+    # 读不到文件 → 热榜静默回退虚构 100 条，本机自测全绿而评委看到的仍是虚构热榜。
+    "backend/saas/real_hot.json",
 ]
 GLOBS = ["backend/saas/*.py", "webapp/*"]
 
@@ -89,6 +92,23 @@ def main():
         sys.exit(1)
 
     print(f"暂存目录: {out}")
+    # 本地 _serve_staging 预览会 import 这个目录，留下 __pycache__/*.pyc。
+    # FORBIDDEN 硬闸门只遍历白名单 files，扫不到这些**事后生成**的产物；
+    # 而 tcb cloudrun deploy --source 的 codeToZip 只忽略 logs/.git/node_modules，
+    # 直接对该目录部署会把 .pyc 一并上传，--zip 分支也是 rglob 全收。
+    # 所以收尾必须对最终目录再扫一遍并清除，否则「干净部署源」这句话不成立。
+    purged = 0
+    for d in sorted(out.rglob("__pycache__"), reverse=True):
+        if d.is_dir():
+            purged += sum(1 for f in d.rglob("*") if f.is_file())
+            shutil.rmtree(d, ignore_errors=True)
+    for f in list(out.rglob("*")):
+        if f.is_file() and (f.suffix in (".pyc", ".pyo") or f.name == ".env" or f.suffix == ".db"):
+            f.unlink(); purged += 1
+    if purged:
+        print(f"已清除预览残留: {purged} 个文件（__pycache__ / .pyc / .env / .db）")
+    files = [f for f in out.rglob("*") if f.is_file()]
+    total = sum(f.stat().st_size for f in files)
     print(f"文件数: {len(files)}  体积: {total / 1048576:.2f} MiB")
     print("Dockerfile 在根目录:", (out / "Dockerfile").exists())
     print("含 .env:", any(f.name == ".env" for f in out.rglob("*")))

@@ -156,6 +156,9 @@ def test_authenticity_badges_go_through_helper():
     assert "非知乎官方标记" in body and "ad_ratio" in body
     # 旧口径（V22 之前判的）ad_ratio 为 null，不等于 0.0，必须如实说
     assert "未记录推广占比" in body
+    # 无比例的条目是旧口径（模型直接给档位），对它印「代码按阈值定档」是假的机制说明
+    assert "旧口径判定 · 模型直接给档位" in body
+    assert "缺失不等于 0%" in body
     assert "authBadges(m).forEach" in PAGES and "authBadges(o).forEach" in PAGES
     assert "authBadges" in PAGES.split("window.RadarUI = {")[1], "helper 没导出"
 
@@ -226,3 +229,99 @@ def test_standing_notes_cover_both_sources():
                  "真实采集条目由大模型判定，离线演示条目为语料预设标签，两者都可能与事实不符"):
         assert frag in PAGES, f"常驻说明仍以偏概全：缺 {frag[:20]}"
     assert "以下分类为大模型自动判定" not in PAGES
+
+
+# ---------------- ⑩ 哨兵值与裸小数不得上屏（移动端实拍坐实） ----------------
+
+def test_kol_list_sentinel_none_is_not_rendered():
+    """后端对「暂不入名单」的答主发 lst="none"。前端直接 map 会在
+    「真实用户」徽标旁边印一个字面量 none —— 375px 实拍当场看到。
+    """
+    intel_src = (ROOT / "backend/saas/intelligence.py").read_text(encoding="utf-8")
+    assert 'lst = "none"' in intel_src, "判据前提变了：哨兵值若改名，本用例需复核"
+    body = _fn(INTEL, "function kolCard(k, C, labels)")
+    assert 'x !== "none"' in body, "名单哨兵 none 会被当名单名渲染"
+
+
+def test_kol_reason_prints_percent_not_raw_fraction():
+    """round(x,3) 原样打印会在界面上出现「负面占比 0.076」。"""
+    src = (ROOT / "backend/saas/intelligence.py").read_text(encoding="utf-8")
+    assert "负面占比 {negratio}" not in src, "负面占比仍是裸小数"
+    assert src.count("负面占比 {round(negratio * 100)}%") == 2
+
+
+# ---------------- ⑪ 真实性三档色阶不得被拍平 ----------------
+
+def test_authenticity_badge_severity_matches_intel():
+    """authBadges 起初一律 r-medium，把疑似水军/反串拍平成与疑似软广同色。
+    演示语料里有 103 条 suspected_troll + 145 条 sarcasm，受影响面不小。
+    """
+    assert 'const AUTH_CLS = { suspected_ad: "r-medium", suspected_troll: "r-high", sarcasm: "r-critical" }' in PAGES
+    body = _fn(PAGES, "function authBadges(m)")
+    assert "AUTH_CLS[a]" in body
+    assert 'badge("r-medium", AUTH_CN[a]' not in body, "三档仍被拍平成同一色"
+    # 与情报中心同一把色阶
+    assert 'suspected_troll: "r-high"' in INTEL and 'sarcasm: "r-critical"' in INTEL
+    # 软标必须是中性色，且不降级
+    assert 'badge("s-neutral", "含推广成分")' in body
+
+
+def test_soft_tag_does_not_downgrade_real_user():
+    """软标是**附加**的中性标记，绝不改写 authenticity 档位。
+    V24 把 else-if 拆成独立 if 后，条件不再是 a==="real_user"，
+    而是「有推广标记且不是 suspected_ad」——因为 decide() 允许
+    反串/水军与 has_ad_component 合法并存，那种情形也该挂软标。
+    关键不变量：软标分支只 push 一枚 s-neutral 徽标，从不改档位徽标。
+    """
+    body = _fn(PAGES, "function authBadges(m)")
+    assert 'if (m.has_ad_component && a !== "suspected_ad")' in body
+    i_soft = body.index('if (m.has_ad_component')
+    soft_branch = body[i_soft:]
+    assert 'badge("s-neutral", "含推广成分")' in soft_branch
+    assert "AUTH_CLS" not in soft_branch, "软标分支不得改写档位色阶"
+    # 档位分支在前，且只认非 real_user
+    assert body.index('a !== "real_user"') < i_soft
+
+
+# ---------------- ⑫ 线索名单必须按证据强度排序并披露 n=1 构成 ----------------
+
+def test_legal_watch_sorted_by_evidence_strength_not_influence():
+    """按影响力排会把差评XPIN / 爱范儿 / 42号车库这类「几百篇里几篇像推广、
+    平均情感还是正的」的机构媒体顶到「水军线索」第一位，第一眼就被读成对知名媒体的指控。
+    """
+    src = (ROOT / "backend/saas/intelligence.py").read_text(encoding="utf-8")
+    # 空值不发键后，排序必须对缺键防御（.get 默认 0），否则 KeyError
+    assert 'lists["legal_watch"].sort(key=lambda k: (-k.get("flagged_posts", 0), -k.get("flag_share", 0.0), -k["influence"]))' in src
+    assert '"flagged_posts": flagged' in src and '"flag_share"' in src
+
+
+def test_legal_watch_composition_is_disclosed_everywhere():
+    src = (ROOT / "backend/saas/intelligence.py").read_text(encoding="utf-8")
+    assert "legal_watch_note" in src and "样本量 n=1" in src
+    assert "legal_watch_single_flag" in src
+    # 导出 markdown
+    assert 'd.get("legal_watch_note")' in src
+    # 简报
+    assert 'kd.get("legal_watch_note")' in (ROOT / "backend/saas/briefing.py").read_text(encoding="utf-8")
+    # 前端
+    assert "d.legal_watch_note" in INTEL
+    assert "单次标记 · 低置信" in INTEL
+
+
+def test_low_confidence_chip_requires_single_flag():
+    body = _fn(INTEL, "function kolCard(k, C, labels)")
+    assert 'lk.indexOf("legal_watch") >= 0' in body
+    assert 'Number(k.flagged_posts) <= 1' in body
+
+
+def test_brand_account_is_disclosed_not_asserted():
+    """「影石Insta360」6/6 篇被标推广——那是品牌官方号的本职，不是水军线索。
+    但接口没标 is_org_account，名字包含关系也只是猜测，所以只提示、不认定、不剔数据。
+    """
+    src = (ROOT / "backend/saas/intelligence.py").read_text(encoding="utf-8")
+    assert "brand_tokens" in src and '"brand_name_hit"' in src
+    assert "可能是品牌官方号" in src
+    assert "不构成软广水军线索" in src
+    body = _fn(INTEL, "function kolCard(k, C, labels)")
+    assert "疑似品牌官方号" in body and "k.brand_name_hit" in body
+    assert "请先人工确认账号身份" in body

@@ -21,6 +21,7 @@ INCLUDE = [
     "backend/saas/seed_corpus.json",
     # V13 真实采集语料（官方接口，真实知乎链接）——「真实语料体验」入口的随包数据
     "backend/saas/real_corpus.json",
+    "backend/saas/real_hot.json",      # 随包真实热榜；漏打包 → 线上热榜静默回退虚构
     "webapp/index.html", "webapp/styles.css", "webapp/app.js", "webapp/pages.js",
     "webapp/intel.js", "webapp/intel.css", "webapp/copilot.js", "webapp/copilot.css",
     "tests/__init__.py", "tests/conftest.py", "tests/test_saas.py",
@@ -35,6 +36,7 @@ INCLUDE = [
     "tests/test_v21_ui_completeness.py",
     "tests/test_v22_llm_gate_coverage.py",
     "tests/test_v23_ui_async_guards.py",
+    "tests/test_v24_submission_integrity.py",
     "docs/开发日志.md", "docs/评测基准.md", "docs/评测基准_真实LLM.md", "docs/评测原始日志.jsonl",
     "docs/真实数据质量策略.md",
     # V14/V15 公网上线：精确执行清单（含 5 个实测坑）+ 上线手册 + 公网验收原始结果
@@ -49,6 +51,8 @@ INCLUDE = [
     # V19 溯源诚实性：三层数据口径 + 本轮坐实的 5 条虚假陈述及修法（写给不看代码的人）
     "数据真实性说明.md",
     "Dockerfile", ".dockerignore", "run.ps1", "run.sh", ".gitignore",
+    # 公开仓已带 MIT LICENSE，提交包却漏了 —— 评委拿到 zip 看不到授权条款。
+    "LICENSE",
     ".github/workflows/ci.yml", "scripts/build_package.py", "scripts/eval_benchmark.py",
     "scripts/sync_zhihu_corpus.py", "scripts/check_param_regex.js", "scripts/measure_v12.py",
     "scripts/harvest_real_corpus.py", "scripts/recheck_evidence.py",
@@ -64,6 +68,19 @@ INCLUDE = [
     "scripts/enrich_real_comments.py", "scripts/check_comment_render.py",
     "scripts/_verify_run.py",
     "scripts/check_corpus_snapshot.py",
+    # V24：这四个漏了会让评委**对提交包跑 pytest 直接报错**，不是少个文件那么轻。
+    # test_v21 的 _code() 第一行就 read_text("scripts/_serve_staging.py")，无存在性兜底；
+    # test_v22_authenticity_rubric 是 13 项真实性口径闸门，漏掉等于把最关键的闸门静默丢掉；
+    # 另两个是代码/文档点名「可零额度复算」的脚本，包内找不到就是空口承诺。
+    # prepare_public_repo.py 的 ADD 早已为公开仓补过这几个，提交包白名单当时没同步。
+    "scripts/_serve_staging.py",
+    "scripts/rejudge_authenticity.py", "scripts/validate_real_corpus.py",
+    # 公开仓发布脚本本身也要随包：README 与上线手册都点名它，包内找不到就无法复现发布流程。
+    "scripts/prepare_public_repo.py",
+    "tests/test_v22_authenticity_rubric.py",
+    # V25 换源验收闸门（20 项）：真实/演示不混、无伪造作者兜底、虚构质检仍只对虚构档案生效。
+    # 漏掉它等于把「换源做对了没有」的唯一自动化证据留在工作区。
+    "tests/test_v24_real_demo.py",
 ]
 GLOBS = ["backend/saas/*.py"]
 import re

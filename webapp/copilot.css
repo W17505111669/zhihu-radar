@@ -121,3 +121,7 @@
   .cp-fab-ico{font-size:24px}
   .cp-drawer{width:100vw}
 }
+@media(max-width:560px){
+  /* 抽屉关闭钮实测 35×27px，窄屏下补到 36px 高，避免误触正文。 */
+  .cp-close{min-height:36px;padding:8px 13px}
+}
