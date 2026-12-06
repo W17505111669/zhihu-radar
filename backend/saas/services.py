@@ -895,6 +895,13 @@ def opportunity_radar(db: Session, org: Organization, cfg: LLMConfig) -> dict:
     if not brands:
         return {"ok": False, "reason": "请先创建监控并设置品牌"}
     recs, seen_k, errs = [], set(), []
+    # 【实测边界，不要想当然改这里】官方 question_recommendations 按**话题**匹配，不是品牌检索：
+    # Query="无人机推荐"/"运动相机" 各返回 10 条，而 "大疆"/"影石"/"炸机" 返回 0 条，
+    # "避障" 只返回 1 条且与品牌无关。所以纯品牌词扫不出候选是接口语义决定的，不是本函数的 bug。
+    # 曾试过两级兜底并实测否决：① 监控关键词（"大疆 炸机"/"Mavic 3 Pro"）同样 0 条；
+    # ② 不传 Query 走账号画像推荐确实有 10 条，但内容是「活着还有意义吗」「原神版本前瞻」这类
+    # 与品牌完全无关的问题——把它们喂给模型再贴上真实链接，比返回空更违反诚实口径。
+    # 因此保持只用品牌词、拿不到就如实返回空，由前端说明原因并引导看演示形态。
     for b in brands[:5]:                      # 覆盖全部监控品牌，而非只取 brands[0] 丢弃其余
         try:
             for it in zhihu_api.question_recommendations(b, 10):

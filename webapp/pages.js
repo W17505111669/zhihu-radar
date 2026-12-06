@@ -1774,7 +1774,11 @@
       function render(r) {
         out.innerHTML = "";
         if (r.demo) out.append(E("div", "sub", "演示数据"));
-        if (!r.opportunities.length) { out.append(E("div", "empty", "暂无高潜机会")); return; }
+        if (!r.opportunities.length) {
+          out.append(E("div", "empty", "本轮没有扫到候选问题"));
+          out.append(E("div", "sub", "知乎官方「问题推荐」接口按话题匹配、不是品牌检索：实测品类词（如「无人机推荐」「运动相机」）有返回，纯品牌词（如「大疆」「影石」）常返回 0 条。这不是分析失败，也没有用生成内容顶替——接口没给候选就如实留空。可点「载入演示机会」看产出形态，演示条目会明确标注且不留假链接。"));
+          return;
+        }
         r.opportunities.forEach(o => {
           const oc = E("div", "card"); oc.style.marginTop = "12px";
           const hh = E("div", "card-h", o.title);
