@@ -224,3 +224,34 @@ def test_harvest_quota_error_is_actionable_chinese():
     assert "quota" in body.lower() and "当日共享额度已用尽" in body
     assert "随包" in body and "不受影响" in body, "只说失败不给出路"
     assert "C.toast(harvestErr(s.error)" in PAGES, "采集失败 toast 没走归一"
+
+
+def test_every_mention_detail_entry_is_guarded():
+    """mentionDetail 是 async 且**自身没有 try/catch**：裸调用 reject 后只剩控制台
+    一条未处理拒绝，用户看到的是「点了没反应」——正是本轮要消灭的那类半成品症状。
+
+    V25 当时只给 mentionEl 一处接了 catch，另外四个入口全裸调：
+    下钻行 drillRow、评论回拉重试 onRetryComments、热榜「查看全文」、intel 证据卡。
+    旧契约 test_dashboard_row_click_is_caught 只断言「这种写法在文件里出现过」，
+    **一个点修好了它就绿**，扫不出其余四处 —— 典型的「闸门看着在、其实只守了一个点」。
+    本用例改为逐个调用点清点。
+    """
+    body = _fn(PAGES, "function openMention(m0, C)")
+    assert "p.catch(" in body, "统一入口没接住 rejected promise"
+    assert "errBox(" in body, "失败只 toast：原详情已被 spinner 覆盖，用户被困在永久「正在回拉…」"
+    assert "() => openMention(m0, C)" in body, "错误态没有重试入口"
+    # 基线必须在调用之后取：mentionDetail 同步段已 C.modal(spinner) 推进 _modalGen，
+    # 先取基线会把自己开的 spinner 判成「已被覆盖」，错误态永远画不出来。
+    assert body.index("mentionDetail(m0, C)") < body.index("modalGuard(C)"), \
+        "守卫基线取在调用之前，错误态会被自己的 spinner 判死"
+
+    allowed = ("async function mentionDetail(", "const p = mentionDetail(")
+    for n, ln in enumerate(PAGES.splitlines(), 1):
+        if "mentionDetail(" not in ln or any(a in ln for a in allowed):
+            continue
+        raise AssertionError(f"pages.js:{n} 裸调 mentionDetail，失败后用户只看到「点了没反应」：{ln.strip()[:80]}")
+    assert 'pick("openMention", openMention, null)' in INTEL, \
+        "intel 证据卡没走契约 C5 三级回落：对端未导出该符号时解构快照是 undefined，直接调会 TypeError 白屏"
+    assert "mentionDetail(m, C); return;" not in INTEL, "intel 证据卡仍裸调 mentionDetail"
+    assert "openMention" in INTEL.split("\n")[3], "intel 没从 RadarUI 取 openMention"
+    assert "openMention" in PAGES.split("window.RadarUI = {")[1][:400], "统一入口没导出，intel 取不到"

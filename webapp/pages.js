@@ -671,7 +671,7 @@
     const cc = rpCommentCount(m);
     if (cc) f.append(commentChip(cc, m));
     row.append(f);
-    row.onclick = () => mentionDetail(m, C);
+    row.onclick = () => openMention(m, C);
     return row;
   }
   function drillActions(back, C) {
@@ -780,7 +780,7 @@
     w.append(f); w.style.cursor = "pointer";
     // mentionDetail 是 async：不 catch 的话它内部抛错只会变成控制台未处理拒绝，
     // 用户点了整行却毫无反馈（copilot 那边已显式 catch，这里从前没有）。
-    w.onclick = () => { const p = mentionDetail(m, C); if (p && p.catch) p.catch(e => App.toast(e.message || "详情载入失败", "err")); };
+    w.onclick = () => openMention(m, C);
     return w;
   }
   // V12 契约 C5：列表 payload 的 content 是原文前缀、comments 恒为 []。
@@ -824,7 +824,7 @@
     if (m.is_competitor) h.append(badge("s-neutral", "竞品"));
     authBadges(m).forEach(b => h.append(b));
     // 回拉失败才给重试入口；用原始 m0 重试，避免把 _fetch_failed 标记当成后端字段固化下来
-    w.append(h, renderPost(m, m._fetch_failed ? { onRetryComments: () => mentionDetail(m0, C) } : {}));
+    w.append(h, renderPost(m, m._fetch_failed ? { onRetryComments: () => openMention(m0, C) } : {}));
     if (m.truncated) w.append(E("div", "sub rp-abbr-note", "⚠ 当前仅展示原文前 " + rpStr(m.content).length + " 字（全文 " + rpSep(fullLen(m)) + " 字），完整原文回拉未成功。"));
     if (m.risk_reason) { const r = E("div", "mention-text"); r.style.color = "var(--neg)"; r.textContent = "⚠ 风险：" + m.risk_reason; w.append(r); }
     const meta = E("div"); meta.style.cssText = "margin-top:12px;font-size:12.5px;color:var(--ink-2)"; meta.append(E("div", null, "情感分值：" + (m.sentiment_score != null ? m.sentiment_score : "—")), E("div", null, "命中品牌：" + (m.matched_brand || "—"))); w.append(meta);
@@ -836,6 +836,27 @@
     if (m.analyzed === false) { const retry = E("button", "btn", "重试分析"); lockBtn(retry, canEdit(C), C); retry.onclick = async () => { retry.disabled = true; try { await C.post(`/mentions/${m.id}/retry`); C.closeModal(); C.toast("已重新分析", "ok"); C.refresh(); } catch (e) { C.toast(e.message, "err"); retry.disabled = false; } }; act.append(retry); }
     if (m.url && m.url.includes("zhihu.com/question/")) { const dive = E("button", "btn sec", "⛏ 深挖该问题"); dive.onclick = () => { C.closeModal(); C.state._diveUrl = m.url; C.navigate("dive"); }; act.append(dive); }
     const close = E("button", "btn sec", "关闭"); close.onclick = C.closeModal; act.append(close); w.append(act); C.modal(w);
+  }
+  // mentionDetail 是 async 且**自身不 catch**：裸调用一旦 reject，用户看到的就是「点了没反应」，
+  // 只有控制台一条未处理拒绝。五个入口从前只有 mentionEl 一处接了 catch，
+  // 下钻行 / 评论重试 / 热榜「查看全文」/ intel 证据卡四处全裸调。统一走这里。
+  // 失败不能只 toast：原详情已被 spinner 覆盖，只 toast 等于把用户困在永久「正在回拉…」里。
+  function openMention(m0, C) {
+    const p = mentionDetail(m0, C);
+    // 基线必须在调用**之后**取：mentionDetail 的同步段已经 C.modal(spinner) 推进了 _modalGen，
+    // 先取基线会把自己开的 spinner 判成「已被别人覆盖」，错误态永远画不出来。
+    const alive = modalGuard(C);
+    if (p && p.catch) p.catch(e => {
+      const msg = (e && e.message) || "详情载入失败";
+      App.toast(msg, "err");
+      if (!alive()) return;
+      const w = E("div"); w.append(E("h3", null, "提及详情"));
+      w.append(errBox(msg, () => openMention(m0, C), "⚠ 该提及的详情载入失败"));
+      const act = E("div", "modal-actions");
+      const close = E("button", "btn sec", "关闭"); close.onclick = C.closeModal; act.append(close);
+      w.append(act); C.modal(w);
+    });
+    return p;
   }
   // ---------- 王炸：公关红蓝对抗作战室（独立一级页面 · 大屏三段作战剧场） ----------
   const DJI_CASE = {
@@ -1571,7 +1592,7 @@
                 vb.disabled = true; vb.textContent = "回拉中…";
                 const fo = await fetchFullOpinion(topic, o, C);   // 观点无 mention_id，只能按话题回拉
                 vb.disabled = false; vb.textContent = "查看全文";
-                mentionDetail(fo, C);
+                openMention(fo, C);
               };
               of.append(vb);
             }
@@ -2355,7 +2376,7 @@
   // intel.js 的 quoteRow / openEvidence 与 copilot.js 的角标详情都必须走这里，避免各自造一套字数判据。
   window.RadarUI = { E, S, NS, badge, sentiBadge, riskBadge, sentiLabel, riskLabel, safeUrl,
                      srcBadge, DEMO_HINT,
-                     mentionEl, mentionDetail, bubbleSpectrum, trendChart, donut, topicBars,
+                     mentionEl, mentionDetail, openMention, bubbleSpectrum, trendChart, donut, topicBars,
                      renderPost, excerpt, splitPost, lenChip,
                      fullLen, fetchFullMention, sectionCards, paramChips, commentsHot,
                      postBody, commentsBlock, questionBar, authorCard,
