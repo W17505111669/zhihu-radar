@@ -85,7 +85,7 @@ tcb cloudrun record list -e <EnvId> -s radar --json
 1. **绝不能对仓库根 deploy。** `codeToZip` 只忽略 `logs`/`.git`/`node_modules`，
    **不读 `.dockerignore` 也不读 `.gitignore`**。直接 `--source .` 会上传实测 **356 MB**，
    **并把 `backend/.env` 明文传到腾讯云**。
-   → 已生成干净暂存目录 `deploy_staging/`：**34 个文件 / 11.81 MiB**，无 `.env`、无 `.db`，
+   → 已生成干净暂存目录 `deploy_staging/`：**现构 36 个文件 / 22.49 MiB**（随语料重建而变，以本脚本现构为准，别照抄旧数），无 `.env`、无 `.db`，
    且已用生产模式冒烟验证过它能独立跑起来（首页 + 5 个静态资源 200、demo-login free 档、real-login 2959 条）。
    重建命令：`.\.venv\Scripts\python.exe scripts/build_deploy_staging.py --zip`
 

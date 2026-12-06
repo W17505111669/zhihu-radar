@@ -119,7 +119,15 @@ def main():
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             rel = f.relative_to(ROOT).as_posix()
-            z.write(f, f"{TOP}/{rel}")
+            arc = f"{TOP}/{rel}"
+            z.write(f, arc)
+            # Windows 打包带不了 unix 执行位：git 里 run.sh 是 100755，zip 里却落成 0666，
+            # Linux/macOS 评委从**提交包**解压后 ./run.sh 会 Permission denied。
+            # 光设 external_attr 不够——create_system 仍是 0(FAT) 时解压端直接忽略权限位，必须一并置 3(Unix)。
+            if rel.endswith(".sh"):
+                zi = z.getinfo(arc)
+                zi.external_attr = (0o100755 & 0xFFFF) << 16
+                zi.create_system = 3
 
     # 校验：ZIP 内不得含密钥
     markers = _secret_markers()
@@ -133,15 +141,20 @@ def main():
                 if any(m in data for m in markers) or key_re.search(data):
                     leaked.append(n)
         has_env = any(n.endswith("/.env") for n in names)
+        # 执行位闸门：.sh 必须在**包内**保持可执行。只核 git 侧 100755 会漏掉这条——
+        # git 绿灯掩盖 zip 红灯，而 zip 才是多数评委的入口。
+        noexec = [n for n in names if n.endswith(".sh")
+                  and ((z.getinfo(n).external_attr >> 16) & 0o111) == 0]
 
     size_kb = OUT.stat().st_size / 1024
     print(f"提交包: {OUT}")
     print(f"文件数: {len(names)}  大小: {size_kb:.1f} KB")
     print(f"含 .env(密钥): {has_env}  密钥泄露: {leaked or '无'}")
+    print(f".sh 缺执行位: {noexec or '无'}")
     print("文件清单:")
     for n in names:
         print("  " + n)
-    if leaked or has_env:
+    if leaked or has_env or noexec:
         print("✗ 安全检查未通过"); sys.exit(1)
 
     # 提交表单/说明里写死的「N 文件 / X MiB」必须与刚打出来的包一致。

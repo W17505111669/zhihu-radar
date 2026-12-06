@@ -63,33 +63,48 @@ for (const [text, want] of CASES) {
 }
 
 // ---- 2. 全语料保真度：子串 + 起点不落在数字/负号中间 ----
-const corpus = JSON.parse(fs.readFileSync(path.join(ROOT, "backend", "saas", "seed_corpus.json"), "utf8"));
-const texts = [];
-(function walk(o) {
-  if (Array.isArray(o)) return o.forEach(walk);
-  if (o && typeof o === "object") {
-    for (const [k, v] of Object.entries(o)) {
-      if (k === "content" && typeof v === "string") texts.push(v);
-      else walk(v);
-    }
-  }
-})(corpus);
-
+// 两份都扫：seed_corpus 是虚构兜底档案，real_corpus 是**评委实际看到的真实语料**。
+// 从前只扫 seed_corpus，对外却写「全语料逐枚校验」——评委真正看到的那份恰好没被这条闸门覆盖，
+// 数字不假但覆盖面被措辞放大了。现在两份都进闸门，承诺与校验范围一致。
+const CORPORA = ["seed_corpus.json", "real_corpus.json"];
 let total = 0, midNumber = 0, notSubstring = 0;
 const samples = [];
-for (const t of texts) {
-  for (const { chip, at } of chips(t)) {
-    total++;
-    if (!t.includes(chip)) {
-      notSubstring++;
-      if (samples.length < 5) samples.push(["非子串", chip, t.slice(Math.max(0, at - 10), at + 14)]);
+const perCorpus = [];
+let textCount = 0;
+for (const name of CORPORA) {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, "backend", "saas", name), "utf8"));
+  const texts = [];
+  (function walk(o) {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (o && typeof o === "object") {
+      for (const [k, v] of Object.entries(o)) {
+        if (k === "content" && typeof v === "string") texts.push(v);
+        else walk(v);
+      }
     }
-    const prev = at > 0 ? t[at - 1] : "";
-    if (prev && /[0-9.\-−]/.test(prev)) {
-      midNumber++;
-      if (samples.length < 5) samples.push(["数字中间起匹配", chip, t.slice(Math.max(0, at - 10), at + 14)]);
+  })(data);
+  // 反空转地板：文件缺失 / 结构改名都会让这里静默变成 0 条，闸门看着绿其实什么都没校验
+  if (!texts.length) bad(`${name} 未抽到任何 content 正文，该份校验已失明`);
+  let mine = 0;
+  for (const t of texts) {
+    for (const { chip, at } of chips(t)) {
+      mine++; total++;
+      if (!t.includes(chip)) {
+        notSubstring++;
+        if (samples.length < 5) samples.push(["非子串", chip, t.slice(Math.max(0, at - 10), at + 14)]);
+      }
+      const prev = at > 0 ? t[at - 1] : "";
+      if (prev && /[0-9.\-−]/.test(prev)) {
+        midNumber++;
+        if (samples.length < 5) samples.push(["数字中间起匹配", chip, t.slice(Math.max(0, at - 10), at + 14)]);
+      }
     }
   }
+  // 地板不能只判 0：real_hot 这类短标题语料只命中 7 枚也能过「非空」，闸门照样空转。
+  // 两份长文语料的实测基线是 1420 / 1945 枚，取 500 为地板——留足波动余量，又能抓住塌方。
+  if (mine < 500) bad(`${name} 只命中 ${mine} 枚参数（基线 1420/1945），该份校验已塌方`);
+  textCount += texts.length;
+  perCorpus.push(`${name} ${texts.length} 条/${mine} 枚`);
 }
 if (notSubstring) bad(`${notSubstring} 枚徽章不是原文子串`);
 if (midNumber) bad(`${midNumber} 枚徽章从小数/负数中间起匹配（量级或正负号被改写）`);
@@ -98,6 +113,7 @@ for (const [kind, chip, ctx] of samples) console.error(`   ${kind}: ${JSON.strin
 // ---- 3. 覆盖面不能因为收紧边界而塌掉 ----
 if (total < 1000) bad(`全语料只命中 ${total} 枚参数，覆盖面异常偏低（基线约 2000+）`);
 
-console.log(`语料 ${texts.length} 条正文 · 命中参数 ${total} 枚 · 非子串 ${notSubstring} · 数字中间起匹配 ${midNumber}`);
+console.log(`语料 ${textCount} 条正文 · 命中参数 ${total} 枚 · 非子串 ${notSubstring} · 数字中间起匹配 ${midNumber}`);
+console.log(`   分份：${perCorpus.join(" · ")}`);
 if (fail) { console.error(`✗ ${fail} 项断言未通过`); process.exit(1); }
 console.log("✓ 硬核参数正则保真度全部通过（定点回归 8 例 + 全语料逐枚校验）");

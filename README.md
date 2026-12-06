@@ -52,7 +52,7 @@ Unblock-File .\run.ps1
 bash run.sh
 ```
 
-（仓内 `run.sh` 已置可执行位，`./run.sh` 同样可用；`bash run.sh` 不依赖执行位，最稳妥。）
+（仓内 `run.sh` 已置可执行位；**提交包 zip 内也已显式保留**——`build_package.py` 写入 `0o100755` 并把 `create_system` 置为 Unix，故解压后 `./run.sh` 同样可用，并有闸门校验。`bash run.sh` 不依赖执行位，最稳妥。）
 
 启动 `http://127.0.0.1:8000`，注册账号即可使用。API 文档：`http://127.0.0.1:8000/docs`（OpenAPI）。
 
@@ -98,7 +98,7 @@ tests/                pytest（**396 项**，串行全绿；耗时随机器负�
 tests/test_saas.py     全站契约（115 项：认证/RBAC/多租户/配额/计费/全流程/邀请角色/报告归属/导出/热榜去重/影响力指数/真实性/机会雷达/红蓝二轮+真实管线/Webhook SSRF+端口路径/评委沙盒隔离/反幻觉加固/OAuth state/生产计费守卫/AI 接口配额/跨年分桶/智库规模质量+V11分层深度/热榜广场 API/九空间秒切/全域深采管线/危机聚类/Battlecard/VOC/KOL/RAG溯源/幽灵角标剔除/红蓝烈度+Round3+弹药包/HTML战报/机会长文/情报租户隔离/智库竞品子句覆盖/品牌别名与歧义排除/评论楼与画像合规/问题与答主下钻/跨产业维度契合/服务型品牌型号归属/**V12 跨空间总览/重端点体积闸门/懒加载足迹/详情带评论区**）
 tests/conftest.py      V12 用例隔离夹具：每个用例前清空全站与演示限流桶（TestClient 对端 IP 恒为 testclient，整套用例共用一个 60s 滑动窗口）
 scripts/eval_benchmark.py    可复现量化评测（影响力加权/反幻觉/红蓝二轮+并发/SSRF）
-scripts/check_param_regex.js V12 硬核参数正则保真度校验（node 直跑：抠真实上线正则 + 全语料 11,388 条逐枚核对）
+scripts/check_param_regex.js V12 硬核参数正则保真度校验（node 直跑：抠真实上线正则 + 全语料 18,436 条逐枚核对：虚构兜底 11,388 + 真实语料 7,048）
 scripts/measure_v12.py       V12 体积/足迹实测（独立临时库；重端点 ≥120KB 时非零退出，可当 CI 闸门）
 scripts/sync_zhihu_corpus.py 官方接口全域真实语料同步（真实链接 + 入库统计 + 耗时报告）
 Dockerfile             部署镜像
